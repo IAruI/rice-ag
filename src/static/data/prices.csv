@@ -25708,7 +25708,7 @@ date,series_id,series,usd_per_tonne
 2026-10-01,us_lg,"US long grain No.2, 4%",673.2
 2026-10-01,uy_5,Uruguay white rice 5%,598.3
 2026-10-01,vn_25,Viet Nam white rice 25%,405.2
-2026-10-01,vn_5,Viet Nam white rice 5%,417.2
+2026-10-01,vn_5,Viet Nam white rice 5%,418.9
 2026-10-02,dit_glu,"Glutinous RD6 milled, Bangkok wholesale",726.3
 2026-10-02,dit_hm,"Hom Mali 100% grade 1, Bangkok wholesale",1171.3
 2026-10-02,dit_paddy,White paddy,266.4
@@ -25890,6 +25890,13 @@ date,series_id,series,usd_per_tonne
 2026-10-30,dit_paddy_hm,Hom Mali paddy,530.7
 2026-10-30,dit_paddy_pathum,Pathum Thani fragrant paddy,358.7
 2026-10-30,dit_w5,"White rice 5%, Bangkok wholesale",461.0
+2026-11-01,in_25,India white rice 25%,387.1
+2026-11-01,pk_25,Pakistan white rice 25%,396.2
+2026-11-01,pk_basmati,Pakistan Super Kernel basmati 2%,1033.6
+2026-11-01,us_lg,"US long grain No.2, 4%",757.0
+2026-11-01,uy_5,Uruguay white rice 5%,612.2
+2026-11-01,vn_25,Viet Nam white rice 25%,446.2
+2026-11-01,vn_5,Viet Nam white rice 5%,457.8
 2026-11-02,dit_glu,"Glutinous RD6 milled, Bangkok wholesale",737.6
 2026-11-02,dit_hm,"Hom Mali 100% grade 1, Bangkok wholesale",1165.6
 2026-11-02,dit_paddy,White paddy,278.4
@@ -26081,3 +26088,11 @@ date,series_id,series,usd_per_tonne
 2026-12-03,dit_paddy_pathum,Pathum Thani fragrant paddy,366.7
 2026-12-03,dit_paddy_supan,"White paddy 5%, wet season, Suphan Buri",309.0
 2026-12-03,dit_w5,"White rice 5%, Bangkok wholesale",495.3
+2026-12-04,dit_glu,"Glutinous RD6 milled, Bangkok wholesale",780.7
+2026-12-04,dit_hm,"Hom Mali 100% grade 1, Bangkok wholesale",1092.7
+2026-12-04,dit_paddy,White paddy,291.3
+2026-12-04,dit_paddy_glu,"Glutinous paddy, long grain",360.8
+2026-12-04,dit_paddy_hm,Hom Mali paddy,487.9
+2026-12-04,dit_paddy_pathum,Pathum Thani fragrant paddy,366.7
+2026-12-04,dit_paddy_supan,"White paddy 5%, wet season, Suphan Buri",312.0
+2026-12-04,dit_w5,"White rice 5%, Bangkok wholesale",504.2
