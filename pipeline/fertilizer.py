@@ -14,7 +14,7 @@ Inputs
   data/raw/coop_thabo.json     Tha Bo co-op price list (pipeline/coop_prices.py, pulled here)
   data/raw/dit_watch.json      new DIT announcements not yet read (pipeline/dit_watch.py, checked here)
 
-Writes src/static/data/fertilizer.json, which build.py renders into /fertilizer/ and /th/fertilizer/.
+Writes src/static/data/fertilizer.json, which build.py renders into /fertilizer/ (Thai) and /en/fertilizer/.
 A failure here never touches the rice prices.
 """
 import argparse, datetime as dt, io, json, re, statistics, sys, traceback

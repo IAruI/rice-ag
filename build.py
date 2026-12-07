@@ -14,6 +14,8 @@ except Exception:
 ROOT = Path(__file__).parent
 SRC, DIST = ROOT / 'src', ROOT / 'dist'
 BASE_URL = 'https://rice.ag'
+# Thai is the default language and lives at the root; English is under /en/ (Dec 2026).
+PREFIX = {'th': '', 'en': '/en'}
 TODAY = datetime.date.today().isoformat()
 I18N = json.loads((SRC / 'i18n.json').read_text(encoding='utf-8'))
 
@@ -62,6 +64,9 @@ env.filters.update(fdate=fdate, spark=spark, onibars=onibars,
                    pxmonth=lambda d, lang='en': pp.fdate(datetime.date.fromisoformat(str(d)[:10]), lang, monthly=True))
 PRICES = pp.load_prices()
 PADDY_FAQ_HUBS = ('thailand-paddy', 'glutinous-paddy')   # the paddy questions people search for
+# Paddy cards at the top of the homepage, in the order Thai searchers ask for them:
+# white paddy, wet-season (na pi) paddy, glutinous, Hom Mali, Pathum Thani.
+PADDY_HOME = ('dit_paddy', 'dit_paddy_supan', 'dit_paddy_glu', 'dit_paddy_hm', 'dit_paddy_pathum')
 env.globals.update(hubs=pp.HUBS)
 _PROV = {r[2]: (r[1], r[0]) for r in json.loads((ROOT / 'data/provinces.json').read_text(encoding='utf-8'))} if (ROOT / 'data/provinces.json').exists() else {}
 env.filters.update(
@@ -314,12 +319,20 @@ for _h in pp.HUBS:
 
 # homepage title and description carry the benchmark prices
 def _home_numbers():
-    th5, vn5 = pp.stats(PRICES, 'th_5'), pp.stats(PRICES, 'vn_5')
-    if not (th5 and vn5):
-        return
     home = PAGES[0]
-    home['title'] = {'en': f"Rice prices today: Thai 5% ${pp.num(th5['usd'])}/t, Vietnam 5% ${pp.num(vn5['usd'])}/t, export & paddy prices | rice.ag",
-                     'th': f"ราคาข้าววันนี้: ข้าวขาว 5% ไทย {pp.num(th5['usd'])} ดอลลาร์/ตัน เวียดนาม {pp.num(vn5['usd'])} ราคาส่งออกและข้าวเปลือก | rice.ag"}
+    th5, vn5 = pp.stats(PRICES, 'th_5'), pp.stats(PRICES, 'vn_5')
+    if th5 and vn5:
+        home['title']['en'] = f"Rice prices today: Thai paddy, Thai 5% ${pp.num(th5['usd'])}/t, Vietnam 5% ${pp.num(vn5['usd'])}/t | rice.ag"
+    # Thai: the top Search Console query is "ราคาข้าวเปลือกวันนี้", then "ข้าวเปลือกกิโลละกี่บาท" and glutinous paddy
+    w, glu, hm = (pp.stats(PRICES, k) for k in ('dit_paddy', 'dit_paddy_glu', 'dit_paddy_hm'))
+    if w and w['thb']:
+        d = pp.fdate(w['date'], 'th')
+        home['title']['th'] = (f"ราคาข้าวเปลือกวันนี้ {d}: ข้าวเปลือกเจ้า กก.ละ {pp.kg(w['thb'])} บาท"
+                               + (f" ข้าวเหนียว {pp.kg(glu['thb'])}" if glu and glu['thb'] else '')
+                               + (f" หอมมะลิ {pp.kg(hm['thb'])}" if hm and hm['thb'] else '') + " | rice.ag")
+        home['desc']['th'] = ("ราคาข้าวเปลือกวันนี้ กิโลละกี่บาท อัปเดตทุกวันจากกรมการค้าภายใน: ข้าวเปลือกเจ้า ข้าวเปลือกนาปี "
+                              "ข้าวเปลือกเหนียว ข้าวเปลือกหอมมะลิ ข้าวเปลือกปทุมธานี ราคาต่อกิโลและต่อตัน พร้อมกราฟย้อนหลัง "
+                              "และราคาส่งออกข้าวไทย เวียดนาม อินเดีย")
 _home_numbers()
 
 def og_spec(p, lang):
@@ -328,6 +341,11 @@ def og_spec(p, lang):
     TAGR, TAGF = ('ราคาข้าว' if th else 'Rice prices'), ('ราคาปุ๋ย' if th else 'Fertilizer')
     upd = 'อัปเดตทุกวัน' if th else 'updated daily'
     k = p['key']
+    if k == 'prices' and th:
+        st = pp.stats(PRICES, 'dit_paddy')
+        if st and st['thb']:
+            return ('ราคาข้าวเปลือกวันนี้', pp.kg(st['thb']), 'บาท/กก.',
+                    f"ข้าวเปลือกเจ้า · {pp.when(st, lang)} · กรมการค้าภายใน · {upd}", TAGR)
     if k == 'prices':
         st = pp.stats(PRICES, 'th_5')
         if st:
@@ -380,7 +398,7 @@ def og_spec(p, lang):
     return None
 
 def url_for(path, lang):
-    return path if lang == 'en' else '/th' + path
+    return PREFIX[lang] + path
 
 def jsonld(p, lang, url):
     graph = [ORG, {"@type": "WebSite", "@id": BASE_URL + "/#site", "url": BASE_URL + "/", "name": "rice.ag",
@@ -421,6 +439,10 @@ def jsonld(p, lang, url):
                       "variableMeasured": "Fertilizer retail price, THB per 50 kg bag", "spatialCoverage": "Thailand",
                       "distribution": [{"@type": "DataDownload", "encodingFormat": "application/json", "contentUrl": BASE_URL + "/static/data/fertilizer.json"}]})
     elif p['key'] == 'prices':
+        _fq = pp.paddy_faq(PRICES, lang)
+        if _fq:
+            graph.append({"@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": q,
+                          "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in _fq]})
         graph.append({"@type": "Dataset", "name": "rice.ag rice price tracker", "url": BASE_URL + url, "description": p['desc'][lang],
                       "inLanguage": lang, "isAccessibleForFree": True, "temporalCoverage": "1960-01/..",
                       "variableMeasured": "Rice price, USD per tonne", "creator": {"@id": ORG["@id"]},
@@ -463,7 +485,7 @@ def fert_brief():
                 ratio=AFFORD['current'] if AFFORD else None, median=AFFORD['median'] if AFFORD else None)
 
 def write_brief_feeds(brief):
-    """/brief/feed.xml and /th/brief/feed.xml. Written even when the brief is missing, so the URL never 404s."""
+    """/brief/feed.xml (Thai) and /en/brief/feed.xml. Written even when the brief is missing, so the URL never 404s."""
     from xml.sax.saxutils import escape
     import email.utils
     names = {'oni': ('El Niño (ONI)', 'เอลนีโญ (ONI)'), 'fob': ('Thai 5% export price', 'ราคาส่งออกข้าวขาว 5%'),
@@ -521,9 +543,9 @@ def main():
 
     sitemap = []
     for p in PAGES:
-        for lang in ('en', 'th'):
-            T = I18N[lang]; prefix = '' if lang == 'en' else '/th'
-            url = url_for(p['path'], lang); alt_lang = 'th' if lang == 'en' else 'en'
+        for lang in ('th', 'en'):
+            T = I18N[lang]; prefix = PREFIX[lang]
+            url = url_for(p['path'], lang); alt_lang = 'en' if lang == 'th' else 'th'
             ctx = dict(lang=lang, T=T, prefix=prefix, url=url, base_url=BASE_URL, year=datetime.date.today().year, ver=ver)
             if p['key'] == 'brief':
                 ctx['brief'] = load_brief()
@@ -537,8 +559,14 @@ def main():
                         if st and sid not in seen:
                             seen.add(sid); rows.append(st)
                     groups.append((gr[lang], rows))
+                # Thai paddy first: it is what Thai visitors search for (Search Console, Dec 2026)
+                dom = [i for i, gr in enumerate(PRICES.get('groups', [])) if gr.get('id') == 'domestic']
+                if dom:
+                    groups.insert(0, groups.pop(dom[0]))
                 ctx['px'] = dict(groups=[g for g in groups if g[1]], verdict=pp.market_verdict(PRICES, load_brief(), lang),
                                  generated=PRICES.get('generated'))
+                ctx['paddy'] = [st for st in (pp.stats(PRICES, k) for k in PADDY_HOME) if st and st['thb']]
+                ctx['paddy_faq'] = pp.paddy_faq(PRICES, lang)
             if p['key'] == 'moisture':
                 _r = [x for x in (pp.stats(PRICES, k) for k in ('dit_paddy', 'dit_paddy_hm', 'dit_paddy_glu')) if x and x['thb']]
                 ctx['paddy_now'] = dict(d=pp.fdate(_r[0]['date'], lang), rows=[dict(th=x['th'], en=x['en'], kg=pp.kg(x['thb'])) for x in _r]) if _r else None
@@ -625,7 +653,7 @@ def main():
         if p['key'] != 'hub':
             continue
         for lang in ('en', 'th'):
-            prefix = '' if lang == 'en' else '/th'
+            prefix = PREFIX[lang]
             html = env.get_template('embed.html').render(
                 lang=lang, hub=p['hub'], fill=p['fill'][lang], generated=PRICES.get('generated'),
                 base_url=BASE_URL, page_url=url_for(p['path'], lang), ver=ver)
@@ -646,7 +674,7 @@ def main():
         (DIST / 'static/data/fertilizer_world.csv').write_text('\n'.join(lines) + '\n', encoding='utf-8')
         for wp in WORLDS:
             for lang in ('en', 'th'):
-                prefix = '' if lang == 'en' else '/th'
+                prefix = PREFIX[lang]
                 wf = fp.world_fill(wp, FERT)
                 html = env.get_template('embed_simple.html').render(
                     lang=lang, base_url=BASE_URL, ver=ver, page_url=f"{prefix}/fertilizer/world/{wp['slug']}/",
@@ -663,11 +691,11 @@ def main():
     write_brief_feeds(load_brief())
 
     # 404 (bilingual, root)
-    ctx = dict(lang='en', T=I18N['en'], prefix='', url='/404', base_url=BASE_URL, year=datetime.date.today().year, ver=ver)
+    ctx = dict(lang='th', T=I18N['th'], prefix='', url='/404', base_url=BASE_URL, year=datetime.date.today().year, ver=ver)
     html = env.get_template('base.html').render(
-        page=dict(title='Page not found | rice.ag', description='Page not found', kind=None),
+        page=dict(title='ไม่พบหน้านี้ | Page not found | rice.ag', description='Page not found', kind=None),
         content=env.get_template('en/404.html').render(**ctx), scripts='', section='',
-        url_en='/', url_th='/th/', alt_url='/th/', alt_lang='th', jsonld='{}', **ctx)
+        url_en='/en/', url_th='/', alt_url='/en/', alt_lang='en', jsonld='{}', **ctx)
     (DIST / '404.html').write_text(html.replace('<link rel="canonical" href="https://rice.ag/404">', '<meta name="robots" content="noindex">'), encoding='utf-8')
 
     # sitemap with hreflang
@@ -678,7 +706,7 @@ def main():
             xs.append(f'<url><loc>{BASE_URL}{url_for(path, lang)}</loc><lastmod>{TODAY}</lastmod>'
                       f'<xhtml:link rel="alternate" hreflang="en" href="{BASE_URL}{url_for(path, "en")}"/>'
                       f'<xhtml:link rel="alternate" hreflang="th" href="{BASE_URL}{url_for(path, "th")}"/>'
-                      f'<xhtml:link rel="alternate" hreflang="x-default" href="{BASE_URL}{url_for(path, "en")}"/></url>')
+                      f'<xhtml:link rel="alternate" hreflang="x-default" href="{BASE_URL}{url_for(path, "th")}"/></url>')
     xs.append('</urlset>')
     (DIST / 'sitemap.xml').write_text('\n'.join(xs), encoding='utf-8')
     (DIST / 'robots.txt').write_text(f'User-agent: *\nAllow: /\n\nSitemap: {BASE_URL}/sitemap.xml\n')

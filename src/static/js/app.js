@@ -304,7 +304,7 @@
     const el = $('results');
     let h = `<div class="warn"><strong>${esc(msg)}</strong></div>`;
     if (warnings && warnings.length) h += warnings.map(w => `<div class="warn">${esc(T['w_' + w] || w)}</div>`).join('');
-    h += `<p style="margin-top:10px"><a href="${LANG === 'th' ? '/th' : ''}/guide/">${esc(T.nav_guide)} →</a></p>`;
+    h += `<p style="margin-top:10px"><a href="${LANG === 'th' ? '' : '/en'}/guide/">${esc(T.nav_guide)} →</a></p>`;
     el.innerHTML = h; el.classList.remove('hidden');
   }
 

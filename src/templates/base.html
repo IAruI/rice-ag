@@ -8,7 +8,7 @@
 <link rel="canonical" href="{{ base_url }}{{ url }}">
 <link rel="alternate" hreflang="en" href="{{ base_url }}{{ url_en }}">
 <link rel="alternate" hreflang="th" href="{{ base_url }}{{ url_th }}">
-<link rel="alternate" hreflang="x-default" href="{{ base_url }}{{ url_en }}">
+<link rel="alternate" hreflang="x-default" href="{{ base_url }}{{ url_th }}">
 <meta property="og:type" content="{{ 'article' if page.kind == 'article' else 'website' }}">
 <meta property="og:site_name" content="rice.ag">
 <meta property="og:title" content="{{ page.og_title or page.title }}">
@@ -39,13 +39,13 @@
       <span>rice.ag<small>{{ T.by_wildfield }}</small></span>
     </a>
     <a class="hdr-cta" href="{{ prefix }}/fertilizer/"{% if section == 'fertilizer' %} aria-current="page"{% endif %}>{{ 'ราคาปุ๋ย' if lang == 'th' else 'Fertilizer prices' }}</a>
+    <a class="lang" href="{{ alt_url }}" hreflang="{{ alt_lang }}" lang="{{ alt_lang }}" aria-label="{{ 'Switch to English' if lang == 'th' else 'เปลี่ยนเป็นภาษาไทย' }}">{{ T.switch_to }}</a>
     <button class="menu-btn" aria-expanded="false" aria-controls="nav" onclick="var n=document.getElementById('nav');var o=n.classList.toggle('open');this.setAttribute('aria-expanded',o)">{{ T.menu }}</button>
     <nav class="nav" id="nav">
       <a href="{{ prefix }}/" {% if section == 'prices' %}aria-current="page"{% endif %}>{{ T.nav_prices }}</a>
       <a class="nav-cta" href="{{ prefix }}/fertilizer/" {% if section == 'fertilizer' %}aria-current="page"{% endif %}>{{ 'ราคาปุ๋ย' if lang == 'th' else 'Fertilizer prices' }}</a>
       <a href="{{ prefix }}/learn/" {% if section == 'learn' %}aria-current="page"{% endif %}>{{ T.nav_learn }}</a>
       <a href="{{ prefix }}/about/" {% if section == 'about' %}aria-current="page"{% endif %}>{{ T.nav_about }}</a>
-      <a class="lang" href="{{ alt_url }}" hreflang="{{ alt_lang }}" lang="{{ alt_lang }}">{{ T.switch_to }}</a>
     </nav>
   </div>
 </header>

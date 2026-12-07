@@ -1,6 +1,10 @@
-# Read by Cloudflare Pages (and Netlify). Only the bare /prices/ path moved to the homepage;
-# /prices/<country-or-type>/ are real pages.
-/prices      /     301
-/prices/     /     301
-/th/prices   /th/  301
-/th/prices/  /th/  301
+# Read by Cloudflare Pages (and Netlify).
+# Dec 2026: Thai became the default language at the root; English moved to /en/.
+# Old Thai URLs (/th/...) move permanently to the same path at the root.
+/th          /           301
+/th/*        /:splat     301
+# Only the bare /prices/ path moved to the homepage; /prices/<country-or-type>/ are real pages.
+/prices      /           301
+/prices/     /           301
+/en/prices   /en/        301
+/en/prices/  /en/        301

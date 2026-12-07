@@ -20,13 +20,13 @@ const { chromium } = require('/home/claude/.npm-global/lib/node_modules/playwrig
     }
     await p.close();
   }
-  for (const path of ['/', '/th/', '/guide/', '/th/scanner/', '/tools/moisture-calculator/', '/th/learn/chainat-1-noodle-rice/', '/methodology/', '/about/', '/404.html']) {
+  for (const path of ['/', '/en/', '/en/guide/', '/scanner/', '/en/tools/moisture-calculator/', '/learn/chainat-1-noodle-rice/', '/en/methodology/', '/en/about/', '/404.html']) {
     const p = await b.newPage({ viewport: { width: 390, height: 844 } });
     const errs = []; p.on('pageerror', e => errs.push(e.message));
     const r = await p.goto('http://localhost:8765' + path);
     const ov = await p.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
     out[path] = { status: r.status(), errs, overflow: ov };
-    if (path === '/' || path === '/tools/moisture-calculator/' || path === '/th/') await p.screenshot({ path: `tests/shot${path.replace(/\//g, '_')}.png`, fullPage: true });
+    if (path === '/' || path === '/en/tools/moisture-calculator/' || path === '/en/') await p.screenshot({ path: `tests/shot${path.replace(/\//g, '_')}.png`, fullPage: true });
     if (path === '/tools/moisture-calculator/') out.calc = await p.textContent('#bOut');
     await p.close();
   }

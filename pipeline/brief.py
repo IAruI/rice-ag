@@ -11,7 +11,7 @@ Five signals that moved Thai rice prices in the past, each read the same way eve
   4. Baht vs US dollar                          data/raw/fx.json
   5. India's rice export policy                 data/brief_notes.json, edited by hand (no clean data feed exists)
 
-Writes src/static/data/brief.json, which build.py renders into /brief/ and /th/brief/.
+Writes src/static/data/brief.json, which build.py renders into /brief/ (Thai) and /en/brief/.
 The rules that turn each number into "up / steady / down" are constants below and are
 printed on the page, so readers can see exactly how a signal was decided.
 """
