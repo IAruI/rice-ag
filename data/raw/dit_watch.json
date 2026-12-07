@@ -1,6 +1,7 @@
 {
- "checked": "2026-12-06T18:51:05Z",
- "ok": true,
- "found": [],
- "new": []
+ "checked": "2026-12-07T04:11:45Z",
+ "ok": false,
+ "error": "HTTPError: 500 Server Error: Internal Server Error for url: https://www.dit.go.th/th/law/act/prices-goods-services-2542/",
+ "new": [],
+ "found": []
 }
