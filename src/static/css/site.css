@@ -47,7 +47,8 @@ p{margin:0 0 1em}
 .nav{display:flex;gap:4px;margin-left:auto;align-items:center}
 .nav a{color:var(--ink);text-decoration:none;padding:8px 12px;border-radius:10px;font-weight:500;font-size:.95rem}
 .nav a:hover,.nav a[aria-current="page"]{background:var(--green-soft);color:var(--green)}
-.lang{border:1px solid var(--line);border-radius:999px;padding:5px 11px!important;font-size:.85rem!important}
+.lang{order:9;margin-left:10px;color:var(--ink);text-decoration:none;font-weight:600;border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:.85rem;white-space:nowrap}
+.lang:hover{border-color:var(--green);color:var(--green)}
 /* fertilizer prices: a filled button in the header, also visible on phones next to the menu */
 .nav a.nav-cta,.hdr-cta{background:var(--green);color:var(--bg);font-weight:600;border-radius:999px;padding:8px 16px}
 .nav a.nav-cta:hover,.nav a.nav-cta[aria-current="page"],.hdr-cta:hover{background:var(--green-2);color:var(--bg)}
@@ -59,7 +60,7 @@ p{margin:0 0 1em}
   .nav a.nav-cta{display:none}
   .nav{display:none;position:absolute;top:64px;left:0;right:0;flex-direction:column;align-items:stretch;background:var(--surface);border-bottom:1px solid var(--line);padding:10px 16px}
   .nav.open{display:flex}
-  .lang{align-self:flex-start}
+  .lang{order:0;margin-left:0}
 }
 
 /* buttons */
@@ -205,6 +206,19 @@ details.adv summary{cursor:pointer;font-weight:600;font-size:.92rem;margin-top:8
 :root[data-theme="dark"] .px-range .btn[aria-pressed="true"]{color:#0f1a12}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .px-range .btn[aria-pressed="true"]{color:#0f1a12}}
 .px-cards{display:grid;gap:18px;margin-top:10px}
+/* paddy price cards at the top of the homepage */
+.paddy-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;margin:14px 0 8px}
+.paddy-card{display:flex;flex-direction:column;gap:2px;text-decoration:none;color:var(--ink);padding:14px 16px;border:1px solid var(--line)}
+.paddy-card:hover{border-color:var(--green)}
+.paddy-n{font-weight:600;font-size:.95rem;line-height:1.3}
+.paddy-kg{font-size:.95rem;color:var(--muted)}
+.paddy-kg b{font-size:2rem;color:var(--green);font-variant-numeric:tabular-nums;margin-right:2px}
+.paddy-t,.paddy-m{font-size:.85rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.paddy-m.up{color:var(--green)}
+.paddy-m.down{color:#b5452f}
+.paddy-links a{white-space:nowrap}
+.px-sec{margin-top:38px;font-size:1.7rem}
+@media (max-width:520px){.paddy-grid{grid-template-columns:repeat(2,1fr)}.paddy-kg b{font-size:1.6rem}.paddy-card{padding:12px}}
 .px-card h2{margin:0 0 4px;font-size:1.35rem}
 .px-card > .fine{margin-bottom:10px}
 .px-legend{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}

@@ -8,7 +8,7 @@
 /embed/*
   ! X-Frame-Options
   Content-Security-Policy: frame-ancestors *
-/th/embed/*
+/en/embed/*
   ! X-Frame-Options
   Content-Security-Policy: frame-ancestors *
 
@@ -20,7 +20,7 @@
 
 /brief/feed.xml
   Content-Type: application/rss+xml; charset=utf-8
-/th/brief/feed.xml
+/en/brief/feed.xml
   Content-Type: application/rss+xml; charset=utf-8
 
 # Fonts never change under the same name: cache for a year.

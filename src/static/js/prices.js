@@ -299,6 +299,8 @@
 
   fetch('/static/data/prices.json', { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
     .then(function (d) {
+      // Thai paddy and domestic prices first, matching the server-rendered table
+      d.groups.sort(function (a, b) { return (b.id === 'domestic') - (a.id === 'domestic'); });
       state.data = d;
       var st = root.querySelector('.px-status');
       if (!Object.keys(d.series).length) { st.textContent = T.nodata; st.hidden = false; }

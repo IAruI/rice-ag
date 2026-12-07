@@ -48,7 +48,7 @@
 {% set n = namespace(k=0) %}
 {% for r in reports %}{% if n.k < limit and (not npk or (r.prices | selectattr('npk', 'equalto', npk) | list)) %}{% set n.k = n.k + 1 %}
 <div class="card fl-rep">
-  <p><b>{{ r.date | pxdate(lang) }}</b> · {% if r.province %}<a href="{{ '/th' if th else '' }}/fertilizer/province/{{ r.province }}/">{{ r.province | provname(lang) }}</a>, {% endif %}{{ r.area_th if th else r.area_en }} · <a href="{{ r.url }}" rel="nofollow">{{ r.source }}</a></p>
+  <p><b>{{ r.date | pxdate(lang) }}</b> · {% if r.province %}<a href="{{ '' if th else '/en' }}/fertilizer/province/{{ r.province }}/">{{ r.province | provname(lang) }}</a>, {% endif %}{{ r.area_th if th else r.area_en }} · <a href="{{ r.url }}" rel="nofollow">{{ r.source }}</a></p>
   <p>{% for p in r.prices if not npk or p.npk == npk %}{{ p.npk }}{% if p.brand %} ({{ p.brand | fbrand(lang) }}){% endif %} <b>{{ p.low | pxnum }}{% if p.high != p.low %}–{{ p.high | pxnum }}{% endif %}</b>{% if not loop.last %} · {% endif %}{% endfor %}</p>
   {% if r.note_en %}<p class="fine">{{ r.note_th if th else r.note_en }}</p>{% endif %}
 </div>
