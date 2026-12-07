@@ -1,7 +1,17 @@
 {
- "checked": "2026-12-07T05:15:39Z",
- "ok": false,
- "error": "HTTPError: 500 Server Error: Internal Server Error for url: https://www.dit.go.th/th/law/act/prices-goods-services-2542/",
- "new": [],
- "found": []
+ "checked": "2026-12-07T23:59:09Z",
+ "ok": true,
+ "found": [
+  {
+   "no": 9,
+   "year": 2569,
+   "url": "https://www.dit.go.th/media/dtyjro0q/20260627102448_6738.pdf"
+  },
+  {
+   "no": 6,
+   "year": 2569,
+   "url": "https://www.dit.go.th/media/adpdcifu/20260514092954_6148.pdf"
+  }
+ ],
+ "new": []
 }
