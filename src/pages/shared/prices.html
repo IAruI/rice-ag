@@ -11,12 +11,15 @@
       <a class="card paddy-card" href="{{ prefix }}/prices/{{ 'glutinous-paddy' if st.id == 'dit_paddy_glu' else 'thailand-paddy' }}/">
         <span class="paddy-n">{{ st.th if th else st.en }}</span>
         <span class="paddy-kg"><b>{{ st.thb | pxkg }}</b> {{ 'บาท/กก.' if th else 'baht/kg' }}</span>
-        <span class="paddy-t">{{ st.thb | pxnum }} {{ 'บาท/ตัน' if th else 'baht/t' }}</span>
+        <span class="paddy-t">{{ 'ตันละ (เกวียนละ)' if th else '' }} {{ st.thb | pxnum }} {{ 'บาท' if th else 'baht/t' }}</span>
         {% if st.m1_thb is not none %}<span class="paddy-m {{ 'up' if st.m1_thb > 0.05 else ('down' if st.m1_thb < -0.05 else '') }}">{{ '1 เดือน' if th else '1 mo' }} {{ st.m1_thb | pxpct }}</span>{% endif %}
       </a>
       {% endfor %}
     </div>
     <p class="fine paddy-links"><a href="{{ prefix }}/prices/thailand-paddy/">{{ 'ราคาข้าวเปลือกย้อนหลัง →' if th else 'Paddy price history →' }}</a> · <a href="{{ prefix }}/prices/glutinous-paddy/">{{ 'ราคาข้าวเหนียวเปลือก →' if th else 'Glutinous paddy →' }}</a> · <a href="{{ prefix }}/tools/moisture-calculator/">{{ 'ข้าวเปลือกสด ความชื้นสูง ขายได้เท่าไร →' if th else 'Wet paddy: moisture calculator →' }}</a></p>
+    {% endif %}
+    {% if th %}
+    <p class="paddy-share"><a class="btn btn-line" href="https://social-plugins.line.me/lineit/share?url={{ (base_url ~ '/') | urlencode }}" target="_blank" rel="noopener">แชร์ราคาข้าวเปลือกวันนี้ทาง LINE</a></p>
     {% endif %}
     <p class="fine" id="px-updated">{% if px.generated %}{{ 'อัปเดตข้อมูล' if th else 'Data updated' }}: {{ px.generated | pxdate(lang) }}{% endif %}</p>
     <p class="px-status fine"{% if px.groups %} hidden{% endif %}>{{ 'กำลังโหลดข้อมูลราคา…' if th else 'Loading prices…' }}</p>
@@ -51,12 +54,12 @@
     <div class="px-cards">
       <div class="card px-card">
         <h2>{{ 'ราคาส่งออกตามประเทศ' if th else 'Export prices by origin' }}</h2>
-        <p class="fine">{{ 'ราคาส่งออก FOB ข้าวสาร ดอลลาร์สหรัฐต่อตัน แตะที่ชื่อเพื่อแสดงหรือซ่อนเส้น' if th else 'FOB export quotes for milled rice, USD per tonne. Tap a name to show or hide its line.' }}</p>
+        <p class="fine">{{ 'ราคาส่งออก FOB ข้าวสาร บาทต่อตัน แปลงจากดอลลาร์ด้วยอัตราแลกเปลี่ยนของแต่ละวัน แตะที่ชื่อเพื่อแสดงหรือซ่อนเส้น' if th else 'FOB export quotes for milled rice, USD per tonne. Tap a name to show or hide its line.' }}</p>
         <div id="px-chart-origins"></div>
       </div>
       <div class="card px-card">
         <h2>{{ 'ข้าวชนิดอื่นตามประเทศ' if th else 'More grades by origin' }}</h2>
-        <p class="fine">{{ 'ราคาส่งออก FOB ดอลลาร์สหรัฐต่อตัน ส่วนใหญ่เป็นข้อมูลรายเดือนจากกระทรวงเกษตรสหรัฐฯ (USDA) ย้อนหลังถึงปี 2540 ซึ่งช้ากว่าปัจจุบันหลายเดือน' if th else 'FOB export quotes, USD per tonne. Mostly USDA monthly data back to 1997, published a few months behind.' }}</p>
+        <p class="fine">{{ 'ราคาส่งออก FOB บาทต่อตัน (แปลงจากดอลลาร์) ส่วนใหญ่เป็นข้อมูลรายเดือนจากกระทรวงเกษตรสหรัฐฯ (USDA) ย้อนหลังถึงปี 2540 ซึ่งช้ากว่าปัจจุบันหลายเดือน' if th else 'FOB export quotes, USD per tonne. Mostly USDA monthly data back to 1997, published a few months behind.' }}</p>
         <div id="px-chart-more"></div>
       </div>
       <div class="card px-card">

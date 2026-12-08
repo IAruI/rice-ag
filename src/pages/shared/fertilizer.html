@@ -141,7 +141,7 @@
     {% if charts.world['10y'] %}
     <div class="card px-card" id="world">
       <h2>{{ 'ราคาปุ๋ยในตลาดโลก' if th else 'World fertilizer prices' }}</h2>
-      <p class="fine">{{ 'ดอลลาร์สหรัฐต่อตัน รายเดือน จากธนาคารโลก ไทยนำเข้าแม่ปุ๋ยเกือบทั้งหมด ราคาหน้าร้านจึงตามราคาโลกไปด้วย' if th else 'US dollars per tonne, monthly, World Bank. Thailand imports almost all of its fertilizer raw materials, so shop prices follow world prices.' }}</p>
+      <p class="fine">{{ 'บาทต่อตัน (แปลงจากดอลลาร์ด้วยอัตราแลกเปลี่ยนของแต่ละเดือน) รายเดือน จากธนาคารโลก ไทยนำเข้าแม่ปุ๋ยเกือบทั้งหมด ราคาหน้าร้านจึงตามราคาโลกไปด้วย' if th else 'US dollars per tonne, monthly, World Bank. Thailand imports almost all of its fertilizer raw materials, so shop prices follow world prices.' }}</p>
       <div class="px-range fert-range" role="group" aria-label="{{ 'ช่วงเวลา' if th else 'Time range' }}">
         {% for k, label in [('2y', ('2 ปี' if th else '2 years')), ('10y', ('10 ปี' if th else '10 years')), ('all', ('ตั้งแต่ 2543' if th else 'Since 2000'))] %}
         <button type="button" class="btn" data-r="{{ k }}" aria-pressed="{{ 'true' if k == '10y' else 'false' }}">{{ label }}</button>

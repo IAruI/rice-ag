@@ -5,7 +5,7 @@
 <div class="table-scroll" tabindex="0" role="region" aria-label="{{ 'ตารางราคา (เลื่อนดูด้านข้างได้)' if th else 'Price table (scrolls sideways)' }}"><table class="px-table">
 <thead><tr>
   <th scope="col">{{ 'รายการ' if th else 'Series' }}</th><th scope="col">{{ 'ชนิด' if th else 'Basis' }}</th>
-  <th scope="col" class="num">{{ 'USD/ตัน' if th else 'USD/t' }}</th><th scope="col" class="num">{{ 'บาท/ตัน' if th else 'THB/t' }}</th>
+  {% if th %}<th scope="col" class="num">บาท/ตัน</th><th scope="col" class="num">USD/ตัน</th>{% else %}<th scope="col" class="num">USD/t</th><th scope="col" class="num">THB/t</th>{% endif %}
   <th scope="col">{{ 'วันที่' if th else 'Date' }}</th><th scope="col" class="num">{{ '1 เดือน' if th else '1 mo' }}</th>
   <th scope="col" class="num">{{ '1 ปี' if th else '1 yr' }}</th><th scope="col">{{ 'แหล่งข้อมูล' if th else 'Source' }}</th>
 </tr></thead>
@@ -16,8 +16,8 @@
 <tr>
   <th scope="row">{{ r.th if th else r.en }}</th>
   <td>{{ ('ข้าวเปลือก' if th else 'paddy') if r.paddy else ('ข้าวสาร' if th else 'milled') }} · {{ r.s.market[lang] }}</td>
-  <td class="num">{{ r.usd | pxnum }}</td>
-  <td class="num">{{ r.thb | pxnum if r.thb else '' }}</td>
+  {% if th %}<td class="num">{{ r.thb | pxnum if r.thb else '' }}</td><td class="num">{{ r.usd | pxnum }}</td>{% else %}<td class="num">{{ r.usd | pxnum }}</td>
+  <td class="num">{{ r.thb | pxnum if r.thb else '' }}</td>{% endif %}
   <td>{{ r.date | pxdate(lang) }} · {{ FREQ[r.freq] }}</td>
   <td class="num">{{ r.m1 | pxpct }}</td>
   <td class="num">{{ r.y1 | pxpct }}</td>
