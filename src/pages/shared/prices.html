@@ -1,4 +1,5 @@
 {% from '_px.html' import px_table, hub_links %}
+{% from '_paddy.html' import paddy_cards, province_picker, payout %}
 {% set th = lang == 'th' %}
 <section class="article prices" id="prices-app">
   <div class="wrap">
@@ -6,23 +7,17 @@
     <h1>{{ 'ราคาข้าวเปลือกวันนี้' if th else 'Thai paddy prices today' }}</h1>
     {% if paddy %}
     <p class="lead px-lead">{% if th %}ราคาข้าวเปลือกอ้างอิงจากกรมการค้าภายใน ณ <b>{{ paddy[0].date | pxdate(lang) }}</b> เป็นบาทต่อกิโลกรัม (ข้าวเปลือกแห้ง ความชื้น 15%) อัปเดตทุกวันทำการ{% else %}Department of Internal Trade reference paddy prices on <b>{{ paddy[0].date | pxdate(lang) }}</b>, in baht per kilo (dry paddy, 15% moisture). Updated every business day.{% endif %}</p>
-    <div class="paddy-grid">
-      {% for st in paddy %}
-      <a class="card paddy-card" href="{{ prefix }}/prices/{{ 'glutinous-paddy' if st.id == 'dit_paddy_glu' else 'thailand-paddy' }}/">
-        <span class="paddy-n">{{ st.th if th else st.en }}</span>
-        <span class="paddy-kg"><b>{{ st.thb | pxkg }}</b> {{ 'บาท/กก.' if th else 'baht/kg' }}</span>
-        <span class="paddy-t">{{ 'ตันละ (เกวียนละ)' if th else '' }} {{ st.thb | pxnum }} {{ 'บาท' if th else 'baht/t' }}</span>
-        {% if st.m1_thb is not none %}<span class="paddy-m {{ 'up' if st.m1_thb > 0.05 else ('down' if st.m1_thb < -0.05 else '') }}">{{ '1 เดือน' if th else '1 mo' }} {{ st.m1_thb | pxpct }}</span>{% endif %}
-      </a>
-      {% endfor %}
-    </div>
-    <p class="fine paddy-links"><a href="{{ prefix }}/prices/thailand-paddy/">{{ 'ราคาข้าวเปลือกย้อนหลัง →' if th else 'Paddy price history →' }}</a> · <a href="{{ prefix }}/prices/glutinous-paddy/">{{ 'ราคาข้าวเหนียวเปลือก →' if th else 'Glutinous paddy →' }}</a> · <a href="{{ prefix }}/tools/moisture-calculator/">{{ 'ข้าวเปลือกสด ความชื้นสูง ขายได้เท่าไร →' if th else 'Wet paddy: moisture calculator →' }}</a></p>
+    {{ paddy_cards(pcards, th, prefix) }}
+    {{ province_picker(provinces, th, prefix) }}
+    <p class="fine paddy-links"><a href="{{ prefix }}/prices/province/">{{ 'ราคาข้าวเปลือกรายจังหวัด →' if th else 'Paddy prices by province →' }}</a> · <a href="{{ prefix }}/prices/thailand-paddy/">{{ 'ราคาข้าวเปลือกย้อนหลัง →' if th else 'Paddy price history →' }}</a> · <a href="{{ prefix }}/prices/glutinous-paddy/">{{ 'ราคาข้าวเหนียวเปลือก →' if th else 'Glutinous paddy →' }}</a> · <a href="{{ prefix }}/tools/moisture-calculator/">{{ 'ข้าวเปลือกสด ความชื้นสูง ขายได้เท่าไร →' if th else 'Wet paddy: moisture calculator →' }}</a></p>
     {% endif %}
     {% if th %}
     <p class="paddy-share"><a class="btn btn-line" href="https://social-plugins.line.me/lineit/share?url={{ (base_url ~ '/') | urlencode }}" target="_blank" rel="noopener">แชร์ราคาข้าวเปลือกวันนี้ทาง LINE</a></p>
     {% endif %}
     <p class="fine" id="px-updated">{% if px.generated %}{{ 'อัปเดตข้อมูล' if th else 'Data updated' }}: {{ px.generated | pxdate(lang) }}{% endif %}</p>
     <p class="px-status fine"{% if px.groups %} hidden{% endif %}>{{ 'กำลังโหลดข้อมูลราคา…' if th else 'Loading prices…' }}</p>
+
+    {{ payout(pcards, th) }}
 
     <div class="px-range" id="px-range" role="group" aria-label="{{ 'ช่วงเวลา' if th else 'Date range' }}"></div>
 

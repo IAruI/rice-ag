@@ -214,8 +214,21 @@ details.adv summary{cursor:pointer;font-weight:600;font-size:.92rem;margin-top:8
 .paddy-kg{font-size:.95rem;color:var(--muted)}
 .paddy-kg b{font-size:2rem;color:var(--green);font-variant-numeric:tabular-nums;margin-right:2px}
 .paddy-t,.paddy-m{font-size:.85rem;color:var(--muted);font-variant-numeric:tabular-nums}
-.paddy-m.up{color:var(--green)}
-.paddy-m.down{color:#b5452f}
+.paddy-m{display:flex;gap:4px 10px;flex-wrap:wrap;font-size:.8rem}
+.paddy-m .up{color:var(--green)}
+.paddy-m .down{color:#b5452f}
+.paddy-f{font-size:.85rem;color:var(--ink);background:var(--green-soft);border-radius:6px;padding:2px 6px;margin:3px 0;align-self:flex-start}
+.prov-pick{display:flex;flex-direction:column;gap:6px;margin:14px 0;max-width:460px}
+.prov-pick label{font-weight:600}
+.prov-pick select{font:inherit;font-size:1rem;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);width:100%}
+.prov-links a{white-space:nowrap}
+.prov-reps{padding-left:18px}
+.payout{margin:18px 0}
+.payout h2{font-size:1.3rem;margin:0 0 4px}
+.payout-f{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:10px 0}
+.payout-f select,.payout-f input{font:inherit;font-size:1rem;padding:9px 10px;border:1px solid var(--line);border-radius:8px;width:100%;box-sizing:border-box;background:var(--surface);color:var(--ink)}
+.payout-out{font-size:1.05rem}
+.payout-out b{color:var(--green);font-size:1.2rem}
 .paddy-links a{white-space:nowrap}
 .px-sec{margin-top:38px;font-size:1.7rem}
 .paddy-share{margin:10px 0 4px}

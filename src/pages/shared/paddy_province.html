@@ -1,0 +1,57 @@
+{% from '_paddy.html' import paddy_cards, payout, province_picker, line_share %}
+{% set th = lang == 'th' %}
+{% set P = pv %}
+<section class="article prices">
+  <div class="wrap">
+    <p class="crumbs"><a href="{{ prefix }}/">{{ 'ราคาข้าวเปลือก' if th else 'Paddy prices' }}</a> › <a href="{{ prefix }}/prices/province/">{{ 'รายจังหวัด' if th else 'By province' }}</a> › {{ P.name }}</p>
+    <h1>{{ ('ราคาข้าวเปลือกวันนี้ ' ~ P.name) if th else ('Paddy prices today, ' ~ P.name) }}</h1>
+    {% if P.main %}
+    <p class="lead px-lead">{% if th %}ราคาข้าวเปลือกอ้างอิงจากกรมการค้าภายใน ณ <b>{{ P.date }}</b> เรียงตามข้าวที่ปลูกมากใน{{ P.region.name }}: {{ P.main.full }} กิโลละ <b>{{ '%.2f' | format(P.main.kg) }}</b> บาท (ตันละ {{ '{:,.0f}'.format(P.main.t) }} บาท) ข้าวเกี่ยวสดความชื้น 25% ไม่เกินกิโลละ {{ '%.2f' | format(P.main.fresh) }} บาท{% else %}DIT reference paddy prices on <b>{{ P.date }}</b>, ordered by what the {{ P.region.name }} grows: {{ P.main.full }} at <b>{{ '%.2f' | format(P.main.kg) }}</b> baht/kg ({{ '{:,.0f}'.format(P.main.t) }} a tonne); fresh paddy at 25% moisture up to {{ '%.2f' | format(P.main.fresh) }} baht/kg.{% endif %}</p>
+    {% endif %}
+    {{ paddy_cards(P.cards, th, prefix) }}
+    <p class="fine">{% if th %}ราคาข้าวเปลือกแห้งความชื้น 15% เป็นราคาอ้างอิงระดับประเทศ ราคาที่โรงสีใน{{ P.name }}รับซื้อจริงอาจสูงหรือต่ำกว่านี้ตามคุณภาพ ความชื้น และค่าขนส่ง ควรโทรถามโรงสีหรือสหกรณ์ใกล้บ้านก่อนขาย{% else %}Dry paddy at 15% moisture, national reference prices. Mills in {{ P.name }} may pay more or less depending on quality, moisture and transport; call nearby mills or co-ops before selling.{% endif %}</p>
+    <p class="paddy-share">{{ line_share(base_url ~ url, th) }}</p>
+
+    <div class="card px-verdict">
+      <h2>{{ 'ราคาที่มีรายงานใน' ~ P.name if th else 'Reported prices in ' ~ P.name }}</h2>
+      {% if P.reports %}
+      <ul class="prov-reps">{% for r in P.reports %}
+        <li><b>{{ r.date | pxdate(lang) }}</b> · {{ r.type_name }}: {{ '{:,.0f}'.format(r.low) }}{% if r.high and r.high != r.low %}–{{ '{:,.0f}'.format(r.high) }}{% endif %} {{ 'บาท/ตัน' if th else 'baht/t' }}{% if r.moisture %} ({{ 'ความชื้น' if th else 'moisture' }} {{ r.moisture }}%){% endif %} · {% if r.url %}<a href="{{ r.url }}" rel="nofollow noopener">{{ r.source }}</a>{% else %}{{ r.source }}{% endif %}</li>
+      {% endfor %}</ul>
+      {% else %}
+      <p>{% if th %}ยังไม่มีราคาโรงสีที่รายงานใน{{ P.name }} ถ้าคุณขายข้าวหรือรู้ราคาโรงสีแถวบ้าน ส่งมาที่ <a href="mailto:aryan@wildfield.org?subject={{ ('ราคาข้าวเปลือก ' ~ P.name) | urlencode }}">aryan@wildfield.org</a> (ชนิดข้าว ราคา ความชื้น วันที่ และชื่อโรงสีหรืออำเภอ) เราจะลงให้เกษตรกรคนอื่นได้เห็น{% else %}No mill prices reported in {{ P.name }} yet. If you sell paddy or know a local mill's price, email <a href="mailto:aryan@wildfield.org">aryan@wildfield.org</a> with the type, price, moisture, date and mill or district.{% endif %}</p>
+      {% endif %}
+    </div>
+
+    {{ payout(P.cards, th, P.main.key if P.main else None) }}
+
+    {% if P.urea_kg %}
+    <div class="card px-note prov-fert">
+      <h2>{{ 'ปุ๋ยแพงหรือถูกเมื่อเทียบกับราคาข้าว' if th else 'Fertilizer against paddy' }}</h2>
+      <p>{% if th %}ยูเรีย 46-0-0 ราคาแนะนำต่ำสุดใน{{ P.name }} กระสอบละ <b>{{ '{:,}'.format(P.urea) }}</b> บาท ต้องขาย{{ P.main.full }}ราว <b>{{ P.urea_kg }}</b> กิโลกรัมจึงซื้อได้ 1 กระสอบ{% else %}The lowest recommended urea 46-0-0 price in {{ P.name }} is <b>{{ '{:,}'.format(P.urea) }}</b> baht a bag, or about <b>{{ P.urea_kg }}</b> kg of {{ P.main.full | lower }}.{% endif %}
+        <a href="{{ prefix }}/fertilizer/province/{{ P.row.slug }}/">{{ ('ราคาปุ๋ย' ~ P.name ~ ' ทุกสูตร') if th else ('All fertilizer prices in ' ~ P.name) }} →</a></p>
+    </div>
+    {% endif %}
+
+    <div class="narrow">
+      <h2>{{ 'ข้าวใน' ~ P.region.name if th else 'Rice in the ' ~ P.region.name }}</h2>
+      <p>{{ P.region.grow }}</p>
+      <p>{{ P.region.harvest }}</p>
+      <p class="fine">{{ 'ภาพรวมของภูมิภาค ช่วงเวลาจริงในแต่ละอำเภอต่างกันตามน้ำและพันธุ์ข้าว' if th else 'Regional pattern; timing varies by district, water and variety.' }}</p>
+    </div>
+
+    {% if P.faq %}
+    <div class="narrow fl-faq" id="faq">
+      <h2>{{ 'คำถามที่พบบ่อย' if th else 'Questions' }}</h2>
+      {% for q, a in P.faq %}<h3>{{ q }}</h3><p>{{ a }}</p>{% endfor %}
+    </div>
+    {% endif %}
+
+    <div class="narrow">
+      <h2>{{ 'จังหวัดใกล้เคียงใน' ~ P.region.name if th else 'Other provinces in the ' ~ P.region.name }}</h2>
+      <p class="prov-links">{% for r in P.near %}<a href="{{ prefix }}/prices/province/{{ r.slug }}/">{{ r.th if th else r.en }}</a>{% if not loop.last %} · {% endif %}{% endfor %}</p>
+      {{ province_picker(provinces, th, prefix, P.row.slug) }}
+      <p><a href="{{ prefix }}/tools/moisture-calculator/">{{ 'เครื่องคำนวณความชื้นและน้ำหนักหาย' if th else 'Moisture and shrink calculator' }} →</a> · <a href="{{ prefix }}/prices/thailand-paddy/">{{ 'กราฟราคาข้าวเปลือกย้อนหลัง' if th else 'Paddy price history' }} →</a></p>
+    </div>
+  </div>
+</section>

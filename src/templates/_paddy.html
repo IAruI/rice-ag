@@ -1,0 +1,62 @@
+{# Paddy price cards, fresh-paddy payout calculator and province picker, shared by the homepage
+   and the province pages. Cards come from paddyprov.cards(). #}
+
+{% macro paddy_cards(cards, th, prefix) %}
+<div class="paddy-grid">
+  {% for c in cards %}
+  <a class="card paddy-card" href="{{ prefix }}/prices/{{ c.hub }}/">
+    <span class="paddy-n">{{ c.full }}</span>
+    <span class="paddy-kg"><b>{{ '%.2f' | format(c.kg) }}</b> {{ 'บาท/กก.' if th else 'baht/kg' }}</span>
+    <span class="paddy-t">{{ 'ตันละ (เกวียนละ)' if th else 'per tonne' }} {{ '{:,.0f}'.format(c.t) }} {{ 'บาท' if th else 'baht' }}</span>
+    <span class="paddy-f">{{ 'ข้าวสด (ชื้น 25%) ไม่เกิน' if th else 'Fresh (25% moisture) up to' }} <b>{{ '%.2f' | format(c.fresh) }}</b></span>
+    <span class="paddy-m">
+      {% if c.w1 is not none %}<span class="{{ 'up' if c.w1 > 0.05 else ('down' if c.w1 < -0.05 else '') }}">{{ '7 วัน' if th else '7 days' }} {{ c.w1 | pxpct }}</span>{% endif %}
+      {% if c.m1 is not none %}<span class="{{ 'up' if c.m1 > 0.05 else ('down' if c.m1 < -0.05 else '') }}">{{ '1 เดือน' if th else '1 mo' }} {{ c.m1 | pxpct }}</span>{% endif %}
+    </span>
+  </a>
+  {% endfor %}
+</div>
+{% endmacro %}
+
+{% macro province_picker(provinces, th, prefix, current=None) %}
+<form class="prov-pick" onsubmit="var v=this.querySelector('select').value;if(v)location.href=v;return false">
+  <label for="prov-sel">{{ 'ดูราคาข้าวเปลือกจังหวัดของคุณ' if th else 'Paddy prices in your province' }}</label>
+  <span class="prov-row">
+    <select id="prov-sel" onchange="if(this.value)location.href=this.value">
+      <option value="">{{ '— เลือกจังหวัด (77 จังหวัด) —' if th else '— Choose a province —' }}</option>
+      {% for r in provinces | sort(attribute=('th' if th else 'en')) %}<option value="{{ prefix }}/prices/province/{{ r.slug }}/"{% if current == r.slug %} selected{% endif %}>{{ r.th if th else r.en }}</option>{% endfor %}
+    </select>
+    <noscript><button class="btn btn-primary" type="submit">{{ 'ไป' if th else 'Go' }}</button></noscript>
+  </span>
+</form>
+{% endmacro %}
+
+{% macro payout(cards, th, pick=None) %}
+<div class="card payout" id="payout">
+  <h2>{{ 'ขายข้าวเปลือกได้เงินเท่าไร' if th else 'How much will my paddy sell for?' }}</h2>
+  <p class="fine">{{ 'ใส่น้ำหนักที่ชั่งได้และความชื้นที่โรงสีวัด ระบบคำนวณน้ำหนักข้าวแห้งที่ความชื้น 15% แล้วคูณราคาอ้างอิงวันนี้' if th else 'Enter the weighed amount and the moisture the mill measures. We convert to dry weight at 15% and multiply by today’s reference price.' }}</p>
+  <div class="payout-f">
+    <div class="field"><label for="po-t">{{ 'ชนิดข้าว' if th else 'Paddy' }}</label>
+      <select id="po-t">{% for c in cards %}<option value="{{ c.kg }}"{% if pick == c.key %} selected{% endif %}>{{ c.full }} ({{ '%.2f' | format(c.kg) }})</option>{% endfor %}</select></div>
+    <div class="field"><label for="po-w">{{ 'น้ำหนักที่ชั่งได้ (กก.)' if th else 'Weighed amount (kg)' }}</label>
+      <input type="number" id="po-w" value="10000" min="0" step="100" inputmode="decimal"></div>
+    <div class="field"><label for="po-m">{{ 'ความชื้น (%)' if th else 'Moisture (%)' }}</label>
+      <input type="number" id="po-m" value="25" min="0" max="45" step="0.5" inputmode="decimal"></div>
+  </div>
+  <p class="payout-out" aria-live="polite"><span id="po-o"></span></p>
+  <p class="fine">{{ 'เป็นเพดานราคาตามน้ำหนักแห้งก่อนหักค่าอบ สิ่งเจือปน และข้าวเมล็ดเสีย ราคาโรงสีจริงมักต่ำกว่านี้ ถ้าถูกกดราคาหรือเครื่องชั่งไม่เที่ยง แจ้งสายด่วนกรมการค้าภายใน 1569' if th else 'A dry-weight ceiling before drying charges, dockage and damaged grain; mills usually pay less. Unfair buying or scales can be reported to the DIT hotline 1569.' }}</p>
+  <script>
+  (function(){var t=document.getElementById('po-t'),w=document.getElementById('po-w'),m=document.getElementById('po-m'),o=document.getElementById('po-o'),th={{ 'true' if th else 'false' }};
+  function f(x,d){return x.toLocaleString(th?'th-TH':'en-US',{minimumFractionDigits:d,maximumFractionDigits:d})}
+  function run(){var p=+t.value,kg=+w.value,mm=+m.value;if(!(kg>0&&mm>=0&&mm<100)){o.textContent='';return}
+    var dry=kg*Math.min(1,(100-mm)/85),baht=dry*p;
+    o.innerHTML=th?('น้ำหนักแห้ง (15%) <b>'+f(dry,0)+'</b> กก. · ได้เงินไม่เกิน <b>'+f(baht,0)+'</b> บาท · เฉลี่ย <b>'+f(baht/kg,2)+'</b> บาท/กก. ที่ชั่ง')
+                   :('Dry weight (15%) <b>'+f(dry,0)+'</b> kg · up to <b>'+f(baht,0)+'</b> baht · <b>'+f(baht/kg,2)+'</b> baht per weighed kg')}
+  [t,w,m].forEach(function(e){e.addEventListener('input',run)});run()})();
+  </script>
+</div>
+{% endmacro %}
+
+{% macro line_share(url, th) %}
+{% if th %}<a class="btn btn-line" href="https://social-plugins.line.me/lineit/share?url={{ url | urlencode }}" target="_blank" rel="noopener">แชร์ทาง LINE</a>{% endif %}
+{% endmacro %}
