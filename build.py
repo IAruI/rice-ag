@@ -333,13 +333,12 @@ if _pi['th']['cards']:
         _m = _pv['th']['cards']
         if not _m:
             continue
-        _d = pp.fdate(_m[0]['date'], 'th')
         _top = ' '.join(f"{c['name'].replace('ข้าวเปลือก', '')} {c['kg']:.2f}" for c in _m[:3])
         _fr = _m[0]
         _u = _pv['th']['urea_kg']
         PAGES.append(dict(key='pprov', pv=_pv, path=f"/prices/province/{_r['slug']}/", src='shared/paddy_province.html', section='prices',
             title={'en': f"Paddy price today in {_r['en']}: {_pv['en']['cards'][0]['name']} {_fr['kg']:.2f} baht/kg | rice.ag",
-                   'th': f"ราคาข้าวเปลือกวันนี้ {_r['th']} {_d}: {_top} บาท/กก. | rice.ag"},
+                   'th': f"ราคาข้าวเปลือกวันนี้ {_r['th']}: {_top} บาท/กก. | rice.ag"},
             desc={'en': f"Paddy prices for {_r['en']} on {pp.fdate(_fr['date'], 'en')}: per kilo and per tonne, fresh-paddy price at 25% moisture, payout calculator and local urea price against paddy.",
                   'th': (f"ราคาข้าวเปลือก{_r['th']}วันนี้ กิโลละกี่บาท: {_top} บาท ข้าวสดความชื้น 25% ไม่เกินกิโลละ {_fr['fresh']:.2f} บาท"
                          + (f" ยูเรีย 1 กระสอบเท่ากับข้าว {_u} กก." if _u else '') + " พร้อมเครื่องคำนวณเงินที่จะได้")}))
@@ -355,11 +354,11 @@ def _home_numbers():
     w, glu, hm = (pp.stats(PRICES, k) for k in ('dit_paddy', 'dit_paddy_glu', 'dit_paddy_hm'))
     if w and w['thb']:
         d = pp.fdate(w['date'], 'th')
-        home['title']['th'] = (f"ราคาข้าวเปลือกวันนี้ {d}: ข้าวเปลือกเจ้า กก.ละ {pp.kg(w['thb'])} บาท"
-                               + (f" ข้าวเหนียว {pp.kg(glu['thb'])}" if glu and glu['thb'] else '')
-                               + (f" หอมมะลิ {pp.kg(hm['thb'])}" if hm and hm['thb'] else '') + " | rice.ag")
+        # Dec 2026 test (2-3 weeks, compare CTR in Search Console): no price and no date in the title,
+        # so it never looks stale and shows every paddy type; prices stay in the description
+        home['title']['th'] = "ราคาข้าวเปลือกวันนี้ หอมมะลิ เจ้า เหนียว ปทุมธานี (อัปเดตทุกวัน) + คำนวณหักความชื้น | rice.ag"
         # Google shows ~120-150 Thai characters: lead with today's per-kilo prices, then what else is on the page
-        home['desc']['th'] = (f"ราคาข้าวเปลือกวันนี้ {d} ข้าวเปลือกเจ้า กิโลละ {pp.kg(w['thb'])} บาท (ตันละ {pp.num(w['thb'])})"
+        home['desc']['th'] = (f"ราคาข้าวเปลือกวันนี้ ข้าวเปลือกเจ้า กิโลละ {pp.kg(w['thb'])} บาท (ตันละ {pp.num(w['thb'])})"
                               + (f" ข้าวเปลือกเหนียว {pp.kg(glu['thb'])}" if glu and glu['thb'] else '')
                               + (f" หอมมะลิ {pp.kg(hm['thb'])} บาท" if hm and hm['thb'] else '')
                               + " อัปเดตทุกวันจากกรมการค้าภายใน พร้อมกราฟย้อนหลัง ราคาข้าวสาร ราคาส่งออก และราคาปุ๋ย")
@@ -441,6 +440,13 @@ def jsonld(p, lang, url):
                    "alternateName": ["rice.ag ราคาข้าวเปลือกวันนี้", "rice.ag rice prices"],
                    "description": "ราคาข้าวเปลือกวันนี้ ราคาข้าวสาร ราคาส่งออก และราคาปุ๋ย อัปเดตทุกวัน" if lang == 'th' else "Daily rice prices: Thai paddy, export prices and fertilizer",
                    "publisher": {"@id": ORG["@id"]}, "inLanguage": ["th", "en"]}]
+    if p['key'] in ('prices', 'hub', 'pprov', 'pprovs'):
+        # freshness: the date of the newest DIT paddy price, so Google can show it without it being in the title
+        _st = pp.stats(PRICES, 'dit_paddy')
+        if _st:
+            graph.append({"@type": "WebPage", "url": BASE_URL + url, "name": p['title'][lang].split(' | ')[0],
+                          "inLanguage": lang, "dateModified": _st['date'].isoformat(),
+                          "isPartOf": {"@id": BASE_URL + "/#site"}})
     if p['key'] == 'scanner':
         graph.append({"@type": "SoftwareApplication", "name": "rice.ag Rice Grain Scanner", "url": BASE_URL + url,
                       "applicationCategory": "BusinessApplication", "operatingSystem": "Any (web browser)",
