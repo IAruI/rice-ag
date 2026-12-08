@@ -218,6 +218,9 @@ details.adv summary{cursor:pointer;font-weight:600;font-size:.92rem;margin-top:8
 .paddy-m.down{color:#b5452f}
 .paddy-links a{white-space:nowrap}
 .px-sec{margin-top:38px;font-size:1.7rem}
+.paddy-share{margin:10px 0 4px}
+.btn-line{background:#06C755;color:#fff;border-color:#06C755}
+.btn-line:hover{background:#05b34c;color:#fff}
 @media (max-width:520px){.paddy-grid{grid-template-columns:repeat(2,1fr)}.paddy-kg b{font-size:1.6rem}.paddy-card{padding:12px}}
 .px-card h2{margin:0 0 4px;font-size:1.35rem}
 .px-card > .fine{margin-bottom:10px}

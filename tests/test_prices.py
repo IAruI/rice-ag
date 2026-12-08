@@ -162,7 +162,7 @@ def main():
         assert all(out['sources'][k]['last_ok'] for k in out['sources']), out['sources']
         # Thai export grades are also given in baht at the day's rate; pre-FX dates have no baht value
         assert S['th_5']['thb'][-1] == round(492 * 33.775), S['th_5']['thb'][-3:]
-        assert 'thb' not in S['vn_5'], 'non-Thai origins stay USD only'
+        assert 'thb' in S['vn_5'], 'every series has baht too, for the Thai pages (Dec 2026)'
         # latest date contributed by each source, for the "updated" notes under each chart
         assert day('th_5', -1) == (epoch + dt.timedelta(days=S['th_5']['srclast']['trea'])).isoformat()
         assert set(S['th_5']['srclast']) == {'trea', 'fao', 'wb'}
@@ -182,7 +182,7 @@ def main():
         TREA_WEEKLY = good.replace('<tr><td>829</td>', '<tr><td>x</td>')
         fp.main()
         out2 = json.loads((fp.OUT / 'prices.json').read_text())
-        assert out2['sources']['trea']['last_error'] and 'expected 11' in out2['sources']['trea']['last_error']
+        assert out2['sources']['trea']['last_error'] and 'TREA weekly table' in out2['sources']['trea']['last_error']
         assert out2['series']['th_5']['v'][-1] == 492, 'stored history must survive a failed pull'
         assert out2['sources']['fao']['last_error'] is None
         TREA_WEEKLY = good

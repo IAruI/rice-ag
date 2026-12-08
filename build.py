@@ -330,9 +330,11 @@ def _home_numbers():
         home['title']['th'] = (f"ราคาข้าวเปลือกวันนี้ {d}: ข้าวเปลือกเจ้า กก.ละ {pp.kg(w['thb'])} บาท"
                                + (f" ข้าวเหนียว {pp.kg(glu['thb'])}" if glu and glu['thb'] else '')
                                + (f" หอมมะลิ {pp.kg(hm['thb'])}" if hm and hm['thb'] else '') + " | rice.ag")
-        home['desc']['th'] = ("ราคาข้าวเปลือกวันนี้ กิโลละกี่บาท อัปเดตทุกวันจากกรมการค้าภายใน: ข้าวเปลือกเจ้า ข้าวเปลือกนาปี "
-                              "ข้าวเปลือกเหนียว ข้าวเปลือกหอมมะลิ ข้าวเปลือกปทุมธานี ราคาต่อกิโลและต่อตัน พร้อมกราฟย้อนหลัง "
-                              "และราคาส่งออกข้าวไทย เวียดนาม อินเดีย")
+        # Google shows ~120-150 Thai characters: lead with today's per-kilo prices, then what else is on the page
+        home['desc']['th'] = (f"ราคาข้าวเปลือกวันนี้ {d} ข้าวเปลือกเจ้า กิโลละ {pp.kg(w['thb'])} บาท (ตันละ {pp.num(w['thb'])})"
+                              + (f" ข้าวเปลือกเหนียว {pp.kg(glu['thb'])}" if glu and glu['thb'] else '')
+                              + (f" หอมมะลิ {pp.kg(hm['thb'])} บาท" if hm and hm['thb'] else '')
+                              + " อัปเดตทุกวันจากกรมการค้าภายใน พร้อมกราฟย้อนหลัง ราคาข้าวสาร ราคาส่งออก และราคาปุ๋ย")
 _home_numbers()
 
 def og_spec(p, lang):
@@ -402,7 +404,9 @@ def url_for(path, lang):
 
 def jsonld(p, lang, url):
     graph = [ORG, {"@type": "WebSite", "@id": BASE_URL + "/#site", "url": BASE_URL + "/", "name": "rice.ag",
-                   "publisher": {"@id": ORG["@id"]}, "inLanguage": ["en", "th"]}]
+                   "alternateName": ["rice.ag ราคาข้าวเปลือกวันนี้", "rice.ag rice prices"],
+                   "description": "ราคาข้าวเปลือกวันนี้ ราคาข้าวสาร ราคาส่งออก และราคาปุ๋ย อัปเดตทุกวัน" if lang == 'th' else "Daily rice prices: Thai paddy, export prices and fertilizer",
+                   "publisher": {"@id": ORG["@id"]}, "inLanguage": ["th", "en"]}]
     if p['key'] == 'scanner':
         graph.append({"@type": "SoftwareApplication", "name": "rice.ag Rice Grain Scanner", "url": BASE_URL + url,
                       "applicationCategory": "BusinessApplication", "operatingSystem": "Any (web browser)",
@@ -443,7 +447,7 @@ def jsonld(p, lang, url):
         if _fq:
             graph.append({"@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": q,
                           "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in _fq]})
-        graph.append({"@type": "Dataset", "name": "rice.ag rice price tracker", "url": BASE_URL + url, "description": p['desc'][lang],
+        graph.append({"@type": "Dataset", "name": "ราคาข้าวเปลือกและราคาข้าวรายวัน rice.ag" if lang == 'th' else "rice.ag rice price tracker", "url": BASE_URL + url, "description": p['desc'][lang],
                       "inLanguage": lang, "isAccessibleForFree": True, "temporalCoverage": "1960-01/..",
                       "variableMeasured": "Rice price, USD per tonne", "creator": {"@id": ORG["@id"]},
                       "distribution": [{"@type": "DataDownload", "encodingFormat": "text/csv", "contentUrl": BASE_URL + "/static/data/prices.csv"},

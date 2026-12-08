@@ -62,7 +62,9 @@
 
   function chart(group, host) {
     var S = state.data.series, ids = group.series.filter(function (id) { return S[id]; });
-    var baht = group.unit === 'THB';
+    // Thai pages: every chart in baht (USD quotes converted at each day's ECB rate); English keeps USD for export charts.
+    // Falls back to USD if a series has no baht values yet.
+    var baht = group.unit === 'THB' || (TH && ids.every(function (id) { return S[id].thb && S[id].thb.length; }));
     function vals(s) { return baht ? (s.thb || []) : s.v; }
     var on = state.on[group.id] || (DEFAULT_ON[group.id] || ids).filter(function (id) { return S[id]; });
     state.on[group.id] = on;
@@ -85,8 +87,9 @@
     if (!vis.length) { box.appendChild(el('p', 'fine px-empty', T.noVisible)); return; }
 
     var W = Math.max(300, box.clientWidth || host.clientWidth || 600), narrow = W < 560;
-    var labelEnds = vis.length <= 4 && !narrow;
-    var H = narrow ? 260 : 330, M = { l: 52, r: labelEnds ? 200 : 14, t: 28, b: 28 };
+    // every chart gets end-of-line price labels; phones and busy charts show the price only, to save width
+    var fullEnds = vis.length <= 4 && !narrow;
+    var H = narrow ? 280 : 340, M = { l: 52, r: fullEnds ? 200 : (narrow ? 62 : 76), t: 28, b: 28 };
     var tMax = 0; vis.forEach(function (id) { var d = S[id].d; tMax = Math.max(tMax, d[d.length - 1] * DAY); });
     var tMin = state.years ? tMax - state.years * 365.25 * DAY : Infinity;
     if (!state.years) vis.forEach(function (id) { tMin = Math.min(tMin, S[id].d[0] * DAY); });
@@ -122,13 +125,17 @@
       var dstr = l.pts.map(function (p, i) { return (i ? 'L' : 'M') + X(p[0]).toFixed(1) + ' ' + Y(p[1]).toFixed(1); }).join('');
       g.appendChild(svg('path', { d: dstr, class: 'px-line', style: 'stroke:' + l.c }));
     });
-    if (labelEnds) {  // direct labels at line ends, nudged apart so they never overlap
+    {  // direct labels at line ends, nudged apart so they never overlap and kept inside the plot height
       var ends = lines.map(function (l) { var p = l.pts[l.pts.length - 1]; return { l: l, y: Y(p[1]), v: p[1], x: X(p[0]) }; }).sort(function (a, b) { return a.y - b.y; });
-      for (var i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 15) ends[i].y = ends[i - 1].y + 15;
+      var gap = 15;
+      for (var i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < gap) ends[i].y = ends[i - 1].y + gap;
+      var over = ends.length ? ends[ends.length - 1].y - (H - M.b) : 0;
+      if (over > 0) for (var j = ends.length - 1; j >= 0; j--) { ends[j].y -= over; if (j && ends[j].y - ends[j - 1].y >= gap) break; }
       ends.forEach(function (e) {
         g.appendChild(svg('circle', { cx: e.x, cy: Y(e.v), r: 4, class: 'px-dot', style: 'fill:' + e.l.c }));
-        var tx = svg('text', { x: W - M.r + 10, y: e.y + 4, class: 'px-end' });
-        var nm = name(e.l.s); tx.textContent = nf0.format(e.v) + '  ' + (nm.length > 24 ? nm.slice(0, 23) + '…' : nm);
+        var tx = svg('text', { x: W - M.r + 8, y: e.y + 4, class: 'px-end', style: fullEnds ? '' : 'fill:' + e.l.c + ';font-weight:600' });
+        var nm = name(e.l.s);
+        tx.textContent = nf0.format(e.v) + (fullEnds ? '  ' + (nm.length > 24 ? nm.slice(0, 23) + '…' : nm) : '');
         g.appendChild(tx);
       });
     }
@@ -156,8 +163,9 @@
       rows.sort(function (a, b) { return b.v - a.v; }).forEach(function (r) {
         var row = el('div', 'px-tip-r'); var k = el('i'); k.style.background = r.l.c; row.appendChild(k);
         // baht charts: ฿ value, then the dollar price highlighted; dollar charts: the dollar price highlighted
-        if (baht) row.appendChild(el('b', 'px-tip-v', '฿' + nf0.format(r.v)));
-        row.appendChild(el('b', 'px-tip-usd', '$' + nf0.format(baht ? r.l.s.v[r.i] : r.v)));
+        // Thai readers: baht highlighted, dollars beside it
+        if (baht) row.appendChild(el('b', TH ? 'px-tip-usd' : 'px-tip-v', '฿' + nf0.format(r.v)));
+        row.appendChild(el('b', baht && TH ? 'px-tip-v' : 'px-tip-usd', '$' + nf0.format(baht ? r.l.s.v[r.i] : r.v)));
         if (!baht) row.appendChild(el('b', 'px-tip-v', ''));
         row.appendChild(el('span', 'px-tip-n', name(r.l.s))); tip.appendChild(row);
       });
@@ -221,7 +229,7 @@
     var S = state.data.series, wrap = el('div', 'table-scroll'), tb = el('table', 'px-table');
     wrap.tabIndex = 0; wrap.setAttribute('role', 'region'); wrap.setAttribute('aria-label', T.series);
     var head = el('tr');
-    [T.series, T.basis, T.usd, T.thb, T.date, T.m1, T.y1, T.src].forEach(function (h, i) { var th = el('th', i >= 2 && i !== 4 && i !== 7 ? 'num' : null, h); th.scope = 'col'; head.appendChild(th); });
+    [T.series, T.basis, TH ? T.thb : T.usd, TH ? T.usd : T.thb, T.date, T.m1, T.y1, T.src].forEach(function (h, i) { var th = el('th', i >= 2 && i !== 4 && i !== 7 ? 'num' : null, h); th.scope = 'col'; head.appendChild(th); });
     var thead = el('thead'); thead.appendChild(head); tb.appendChild(thead);
     var seen = {};
     state.data.groups.forEach(function (gr) {
@@ -231,8 +239,8 @@
         var n = s.d.length - 1, tr = el('tr');
         var nm = el('th', null, name(s)); nm.scope = 'row'; tr.appendChild(nm);
         tr.appendChild(el('td', null, (s.basis === 'paddy' ? T.paddy : T.milled) + ' · ' + (TH ? s.market.th : s.market.en)));
-        tr.appendChild(el('td', 'num', nf0.format(s.v[n])));
-        tr.appendChild(el('td', 'num', s.thb && s.thb[n] ? nf0.format(s.thb[n]) : ''));
+        var usdC = el('td', 'num', nf0.format(s.v[n])), thbC = el('td', 'num', s.thb && s.thb[n] ? nf0.format(s.thb[n]) : '');
+        tr.appendChild(TH ? thbC : usdC); tr.appendChild(TH ? usdC : thbC);
         tr.appendChild(el('td', null, fdate(s.d[n] * DAY) + ' · ' + freqOf(s)));
         [30, 365].forEach(function (d) { var c = change(s, d); tr.appendChild(el('td', 'num', c == null ? '–' : pf.format(c) + '%')); });
         tr.appendChild(el('td', null, s.src.map(function (k) { return SRCNAME[k] || k; }).join(', ')));

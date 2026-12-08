@@ -62,7 +62,7 @@
     {% if fill.chart %}
     <div class="card px-card">
       <h2>{{ 'ราคา 5 ปีล่าสุด' if th else 'Last five years' }}</h2>
-      <p class="fine">{{ ('บาทต่อตัน' if th else 'Baht per tonne') if hub.baht else ('ดอลลาร์สหรัฐต่อตัน' if th else 'US dollars per tonne') }}. <a href="{{ prefix }}/">{{ 'ดูกราฟแบบโต้ตอบและข้อมูลย้อนหลังทั้งหมด' if th else 'Interactive charts with full history' }} →</a></p>
+      <p class="fine">{{ ('บาทต่อตัน' if hub.baht else 'บาทต่อตัน แปลงจากดอลลาร์ด้วยอัตราแลกเปลี่ยนของแต่ละวัน') if th else ('Baht per tonne' if hub.baht else 'US dollars per tonne') }}. <a href="{{ prefix }}/">{{ 'ดูกราฟแบบโต้ตอบและข้อมูลย้อนหลังทั้งหมด' if th else 'Interactive charts with full history' }} →</a></p>
       {{ fill.chart | safe }}
     </div>
     {% endif %}

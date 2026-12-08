@@ -151,7 +151,7 @@ def price_sentence(st, lang, baht=False):
     d = when(st, lang)
     monthly = st['freq'] == 'monthly'
     if lang == 'th':
-        price = f"กิโลกรัมละ {kg(st['thb'])} บาท ({num(st['thb'])} บาทต่อตัน ราว {num(st['usd'])} ดอลลาร์)" if baht and st['thb'] else f"{num(st['usd'])} ดอลลาร์สหรัฐต่อตัน"
+        price = f"กิโลกรัมละ {kg(st['thb'])} บาท ({num(st['thb'])} บาทต่อตัน ราว {num(st['usd'])} ดอลลาร์)" if baht and st['thb'] else (f"{num(st['thb'])} บาทต่อตัน ({num(st['usd'])} ดอลลาร์สหรัฐ)" if st['thb'] else f"{num(st['usd'])} ดอลลาร์สหรัฐต่อตัน")
         basis = 'ราคาส่งออก FOB' if st['export'] else 'ราคาในประเทศ'
         out = f"{name} {basis} {price} {'ในเดือน' if monthly else 'ณ วันที่'} {d}"
         moves = [x for x in (m1 and f'{m1} ในรอบเดือน', y1 and f'{y1} ในรอบปี') if x]
@@ -232,13 +232,36 @@ def _nice(lo, hi, n=5):
     return out
 
 
+_FX = None
+
+
+def fx_at(d):
+    """USD->THB on ISO date d: ECB daily (within 10 days), else monthly, else annual; None before the data starts."""
+    global _FX
+    if _FX is None:
+        import bisect
+        try:
+            S = json.loads((ROOT / 'data' / 'raw' / 'fx.json').read_text(encoding='utf-8'))['series']
+        except (OSError, ValueError, KeyError):
+            S = {}
+        daily = S.get('THB', {})
+        _FX = (daily, sorted(daily), S.get('THB_monthly', {}), S.get('THB_annual', {}), bisect)
+    daily, dd, monthly, annual, bisect = _FX
+    if dd and d >= dd[0]:
+        i = bisect.bisect_right(dd, d) - 1
+        if i >= 0 and (datetime.date.fromisoformat(d) - datetime.date.fromisoformat(dd[i])).days <= 10:
+            return daily[dd[i]]
+        return None
+    return monthly.get(d[:7] + '-01') or annual.get(d[:4] + '-01-01')
+
+
 def svg_chart(data, ids, baht=False, years=5, label='', lang='en', unit=None):
     """A static, accessible multi-line SVG of the last `years` years (USD, or baht)."""
     S = data['series']
     ids = [i for i in ids if i in S and S[i].get('d')]
     if not ids:
         return ''
-    W, H, M = 760, 350, dict(l=96, r=34, t=40, b=34)
+    W, H, M = 760, 350, dict(l=96, r=92, t=40, b=34)   # right margin holds the latest price at each line end
     tmax = max(S[i]['d'][-1] for i in ids)
     tmin = tmax - int(years * 365.25)
     lines = []
@@ -280,6 +303,17 @@ def svg_chart(data, ids, baht=False, years=5, label='', lang='en', unit=None):
         o.append(f'<path class="px-line" style="stroke:var(--s{k + 1})" d="{d}"/>')
         t, v = pts[-1]
         o.append(f'<circle class="px-dot" r="3.5" cx="{X(t):.1f}" cy="{Y(v):.1f}" style="fill:var(--s{k + 1})"/>')
+    # latest price at each line end, nudged apart so labels never overlap
+    ends = sorted(([Y(p[-1][1]), p[-1][1], k] for k, _, p in lines), key=lambda e: e[0])
+    for j in range(1, len(ends)):
+        ends[j][0] = max(ends[j][0], ends[j - 1][0] + 17)
+    over = (ends[-1][0] - (H - M['b'])) if ends else 0
+    if over > 0:
+        for e in ends:
+            e[0] -= over
+    for y, v, k in ends:
+        o.append(f'<text class="px-end" x="{W - M["r"] + 8}" y="{y + 5:.1f}" style="fill:var(--s{k + 1});font-weight:600;font-size:15px">'
+                 f'{kg(v) if v < 100 else num(v)}</text>')
     o.append('</svg>')
     legend = ''.join(f'<li><i style="background:var(--s{k + 1})"></i>{(S[sid]["th"] if lang == "th" else S[sid]["en"])}</li>'
                      for k, sid, _ in lines)
@@ -292,9 +326,14 @@ def fert_chart(fert, keys, lang, years=10):
     for k in keys:
         w = (fert.get('world') or {}).get(k)
         if w and w.get('hist'):
-            S[k] = dict(en=w['en'], th=w['th'], d=[(datetime.date.fromisoformat(a) - EPOCH).days for a, _ in w['hist']],
-                        v=[b for _, b in w['hist']])
-    return svg_chart({'series': S}, keys, years=years, lang=lang, label='Fertilizer prices') if S else ''
+            hist = w['hist']
+            if lang == 'th':  # Thai pages: baht per tonne at each month's exchange rate
+                hist = [(a, round(b * r)) for a, b in hist if (r := fx_at(a))]
+            if hist:
+                S[k] = dict(en=w['en'], th=w['th'], d=[(datetime.date.fromisoformat(a) - EPOCH).days for a, _ in hist],
+                            v=[b for _, b in hist])
+    return svg_chart({'series': S}, keys, years=years, lang=lang, label='Fertilizer prices',
+                     unit='บาท/ตัน' if lang == 'th' else None) if S else ''
 
 
 def paddy_bag_chart(fert, lang, years=10):
@@ -575,6 +614,11 @@ HUBS = [
 HUB_BY_SLUG = {h['slug']: h for h in HUBS}
 
 
+def _all_thb(data, ids):
+    S = data['series']
+    return all(S[i].get('thb') for i in ids if i in S)
+
+
 def hub_fill(h, data, lang):
     """Title, description and the facts that go into a hub page, with numbers filled in."""
     st = stats(data, h['primary'])
@@ -590,7 +634,7 @@ def hub_fill(h, data, lang):
     # baht hubs: one big per-kilo card per domestic paddy price, for farmers checking on a phone
     cards = [r for r in rows if h.get('baht') and r['paddy'] and r['thb'] and not r['export']]
     return dict(title=title, desc=desc, lead=lead, rows=rows, primary=st, cards=cards,
-                chart=svg_chart(data, h['chart'], baht=h.get('baht', False), lang=lang,
+                chart=svg_chart(data, h['chart'], baht=h.get('baht', False) or (lang == 'th' and _all_thb(data, h['chart'])), lang=lang,
                                 label=h['h1'][lang]))
 
 

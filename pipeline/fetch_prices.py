@@ -89,14 +89,50 @@ def sane_usd(v, lo=80, hi=4000):
 # ---------------------------------------------------------------- TREA
 TREA = 'http://www.thairiceexporters.or.th'
 # Row order of the weekly table on price_eng.html. The grade names there are an image,
-# so rows are mapped by position; if the row count changes we stop rather than guess.
-TREA_WEEKLY_ROWS = ['hm_prem_old', 'hm_prem_new', 'hm_brk_a1s', 'jasmine', 'w100b', 'w5', 'w25',
-                    'a1s', 'glu10', 'pb_prem', 'pb100']
+# so rows are mapped by position. The table opens with one "Hom Mali Premium (crop year)" row
+# per crop being quoted (2 most of the year, 3 when a new crop arrives, e.g. Nov 2026), then
+# these fixed rows. If the fixed part changes we stop rather than guess.
+TREA_FIXED_ROWS = ['hm_brk_a1s', 'jasmine', 'w100b', 'w5', 'w25', 'a1s', 'glu10', 'pb_prem', 'pb100']
 MONTHS = {m: i + 1 for i, m in enumerate(['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'])}
 
 
 def slug(s):
     return re.sub(r'[^a-z0-9]+', '-', s.lower()).strip('-')
+
+
+def trea_weekly_rows(hdr, n):
+    """Price rows under the weekly header: the last n cells of each row, blanks allowed (a crop not yet/no longer quoted)."""
+    rows = []
+    for tr in hdr.find_all_next('tr'):
+        txt = tr.get_text(' ', strip=True)
+        if txt.startswith('Item') or 'Exchange Rates' in txt:
+            break
+        vals = [c.get_text(' ', strip=True) for c in tr.find_all(['td', 'th'], recursive=False)][-n:]
+        if len(vals) == n and all(re.fullmatch(r'[\d,]+(\.\d+)?|NQ|-|', v) for v in vals) and any(num(v) for v in vals):
+            rows.append([num(v) for v in vals])
+    return rows
+
+
+def trea_map_rows(rows):
+    """[(series key, values per date)]. Hom Mali premium crop rows come first, oldest crop first;
+    hm_prem_new is the newest crop with a quote that week, hm_prem_old the crop before it."""
+    k = len(rows) - len(TREA_FIXED_ROWS)
+    if not 1 <= k <= 4:
+        raise ValueError(f'TREA weekly table has {len(rows)} price rows, expected {len(TREA_FIXED_ROWS) + 1}-{len(TREA_FIXED_ROWS) + 4}')
+    crops, out = rows[:k], []
+    # rows are matched by position only, so check the price levels fit before trusting it:
+    # Hom Mali premium well above Hom Mali broken, jasmine above white 5%, glutinous well above white 5%
+    hi = lambda r: max(v for v in r if v is not None)
+    f = rows[k:]
+    if not (all(hi(c) > 1.5 * hi(f[0]) for c in crops) and hi(f[1]) > hi(f[3]) and hi(f[6]) > 1.3 * hi(f[3])):
+        raise ValueError(f'TREA weekly table has {len(rows)} price rows but the price levels do not fit the expected row order')
+    newest, older = [], []
+    for j in range(len(rows[0])):
+        q = [c[j] for c in crops if c[j] is not None]
+        newest.append(q[-1] if q else None)
+        older.append(q[-2] if len(q) > 1 else None)
+    out += [('hm_prem_new', newest), ('hm_prem_old', older)]
+    return out + list(zip(TREA_FIXED_ROWS, rows[k:]))
 
 
 def fetch_trea(store, backfill):
@@ -113,18 +149,8 @@ def fetch_trea(store, backfill):
         raise ValueError('TREA weekly table header not found')
     dates = [dt.datetime.strptime(c.get_text(' ', strip=True), '%d %b %Y').date().isoformat()
              for c in hdr.find_all(['td', 'th'], recursive=False)[1:]]
-    rows = []
-    for tr in hdr.find_all_next('tr'):
-        txt = tr.get_text(' ', strip=True)
-        if txt.startswith('Item') or 'Exchange Rates' in txt:
-            break
-        vals = [c.get_text(' ', strip=True) for c in tr.find_all(['td', 'th'], recursive=False)]
-        nums = [v for v in vals if re.fullmatch(r'[\d,]+(\.\d+)?|NQ|-', v)]
-        if len(nums) == len(dates):
-            rows.append([num(v) for v in nums])
-    if len(rows) != len(TREA_WEEKLY_ROWS):
-        raise ValueError(f'TREA weekly table has {len(rows)} price rows, expected {len(TREA_WEEKLY_ROWS)}')
-    for key, vals in zip(TREA_WEEKLY_ROWS, rows):
+    rows = trea_weekly_rows(hdr, len(dates))
+    for key, vals in trea_map_rows(rows):
         added += merge(store, f'w:{key}', [(d, sane_usd(v)) for d, v in zip(dates, vals) if v is not None])
 
     # monthly averages archive (labelled text tables from 2018 on)
@@ -345,7 +371,6 @@ def fx_lookup(fx_store):
 def assemble(stores):
     fx = stores['fx']['series'].get('THB', {})
     fx_at = fx_lookup(stores['fx'])
-    baht_series = {sid for g in GROUPS if g.get('unit') == 'THB' for sid in g['series'] + g.get('table_extra', [])}
     epoch = dt.date(1970, 1, 1)
     series_out, csv_rows = {}, []
     for sid, meta in SERIES.items():
@@ -375,7 +400,7 @@ def assemble(stores):
         if meta.get('currency') == 'THB':
             raw = stores[meta['from'][0][0]]['series'][meta['from'][0][1]]
             rec['thb'] = [round(raw.get(d)) if raw.get(d) is not None else None for d in ds]
-        elif sid in baht_series:  # USD export quote shown in baht at that day's ECB rate
+        else:  # USD quote also in baht at that day's ECB rate (Thai pages chart everything in baht, Dec 2026)
             rec['thb'] = [round(merged[d] * r) if (r := fx_at(d)) else None for d in ds]
         series_out[sid] = rec
         csv_rows += [(d, sid, meta['en'], round(merged[d], 1)) for d in ds]
