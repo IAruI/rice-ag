@@ -396,7 +396,7 @@ HUBS = [
          name={'en': 'Hom Mali paddy', 'th': 'ข้าวเปลือกหอมมะลิ'},
          h1={'en': 'Hom Mali paddy price today', 'th': 'ราคาข้าวเปลือกหอมมะลิวันนี้'},
          title={'en': 'Hom Mali paddy price today: ฿{kg}/kg (฿{pt}/t), Thai jasmine paddy, daily | rice.ag',
-                'th': 'ราคาข้าวเปลือกหอมมะลิวันนี้: กิโลกรัมละ {kg} บาท ({pt} บาท/ตัน) | rice.ag'},
+                'th': 'ราคาข้าวเปลือกหอมมะลิวันนี้ {d}: กิโลกรัมละ {kg} บาท ตันละ {pt} | rice.ag'},
          desc={'en': 'Daily Thai Hom Mali (jasmine) paddy price from the Department of Internal Trade: ฿{pt} per tonne ({d}), with Bangkok wholesale Hom Mali, the export price and 5 years of history.',
                'th': 'ราคาข้าวเปลือกหอมมะลิรายวันจากกรมการค้าภายใน {pt} บาท/ตัน ({d}) พร้อมราคาข้าวสารหอมมะลิขายส่ง กทม. ราคาส่งออก และกราฟย้อนหลัง 5 ปี'},
          body={'en': ["This is the official daily reference price for Hom Mali (jasmine) paddy, published by Thailand's Department of Internal Trade on business days. It is what mills and traders pay for dry Hom Mali paddy, so it is the number farmers check before selling.",

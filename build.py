@@ -5,6 +5,7 @@ from pathlib import Path
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 import pricepages as pp
 import fertpages as fp
+import paddyprov as pv
 try:
     import og as ogmod
     OG_OK = ogmod.available()
@@ -317,6 +318,33 @@ for _h in pp.HUBS:
     PAGES.append(dict(key='hub', hub=_h, fill=_f, path=f"/prices/{_h['slug']}/", src='shared/price_hub.html', section='prices',
                       title={l: _f[l]['title'] for l in _f}, desc={l: _f[l]['desc'] for l in _f}))
 
+# paddy prices by province (Dec 2026): one page per province, titles carry that region's main paddy prices
+PROVINCES = pv.provinces()
+_pi = {l: pv.index_fill(PRICES, l, PROVINCES) for l in ('en', 'th')}
+if _pi['th']['cards']:
+    _c = {c['key']: c for c in _pi['th']['cards']}
+    PAGES.append(dict(key='pprovs', pi=_pi, path='/prices/province/', src='shared/paddy_provinces.html', section='prices',
+        title={'en': 'Paddy prices by province today, all 77 Thai provinces | rice.ag',
+               'th': f"ราคาข้าวเปลือกรายจังหวัด วันนี้ 77 จังหวัด: เจ้า {_c['white']['kg']:.2f} หอมมะลิ {_c['hm']['kg']:.2f} บาท/กก. | rice.ag"},
+        desc={'en': 'Today’s paddy prices for every Thai province, ordered by what each region grows, with fresh-paddy prices, a payout calculator and local fertilizer prices.',
+              'th': 'ราคาข้าวเปลือกวันนี้ทุกจังหวัด เรียงตามข้าวที่ปลูกในแต่ละภาค ราคาข้าวสดความชื้น 25% คำนวณเงินที่จะได้จากการขายข้าว และราคาปุ๋ยในจังหวัดเทียบกับราคาข้าว'}))
+    for _r in PROVINCES:
+        _pv = {l: pv.province_fill(_r, PRICES, FERT, l, PROVINCES) for l in ('en', 'th')}
+        _m = _pv['th']['cards']
+        if not _m:
+            continue
+        _d = pp.fdate(_m[0]['date'], 'th')
+        _top = ' '.join(f"{c['name'].replace('ข้าวเปลือก', '')} {c['kg']:.2f}" for c in _m[:3])
+        _fr = _m[0]
+        _u = _pv['th']['urea_kg']
+        PAGES.append(dict(key='pprov', pv=_pv, path=f"/prices/province/{_r['slug']}/", src='shared/paddy_province.html', section='prices',
+            title={'en': f"Paddy price today in {_r['en']}: {_pv['en']['cards'][0]['name']} {_fr['kg']:.2f} baht/kg | rice.ag",
+                   'th': f"ราคาข้าวเปลือกวันนี้ {_r['th']} {_d}: {_top} บาท/กก. | rice.ag"},
+            desc={'en': f"Paddy prices for {_r['en']} on {pp.fdate(_fr['date'], 'en')}: per kilo and per tonne, fresh-paddy price at 25% moisture, payout calculator and local urea price against paddy.",
+                  'th': (f"ราคาข้าวเปลือก{_r['th']}วันนี้ กิโลละกี่บาท: {_top} บาท ข้าวสดความชื้น 25% ไม่เกินกิโลละ {_fr['fresh']:.2f} บาท"
+                         + (f" ยูเรีย 1 กระสอบเท่ากับข้าว {_u} กก." if _u else '') + " พร้อมเครื่องคำนวณเงินที่จะได้")}))
+
+
 # homepage title and description carry the benchmark prices
 def _home_numbers():
     home = PAGES[0]
@@ -379,6 +407,12 @@ def og_spec(p, lang):
         return (w['wp']['title_th'] if th else w['wp']['title_en'], f"${pp.num(w['usd'])}", ('ต่อตัน' if th else 'per tonne'),
                 (f"ธนาคารโลก · {pp.fdate(datetime.date.fromisoformat(w['date']), 'th', True)} · ย้อนหลังถึงปี {int(w['first'][:4]) + 543}" if th else
                  f"World Bank · {datetime.date.fromisoformat(w['date']).strftime('%B %Y')} · history since {w['first'][:4]}"), TAGF)
+    if k == 'pprov':
+        P = p['pv'][lang]; c = P['main']
+        if c:
+            return ((f"ราคาข้าวเปลือก {P['name']}" if th else f"Paddy prices, {P['name']}"), f"{c['kg']:.2f}", ('บาท/กก.' if th else 'baht/kg'),
+                    (f"{c['full']} · {P['date']} · กรมการค้าภายใน · ข้าวสด 25% ≤ {c['fresh']:.2f}" if th else
+                     f"{c['full']} · {P['date']} · DIT · fresh 25% ≤ {c['fresh']:.2f}"), TAGR)
     if k == 'fprov':
         P = p['pf'][lang]; t = next((x for x in P['table'] if x['npk'] == '46-0-0'), None)
         if t:
@@ -457,6 +491,17 @@ def jsonld(p, lang, url):
                       "url": BASE_URL + url, "inLanguage": lang, "datePublished": "2026-09-26", "dateModified": TODAY,
                       "author": {"@id": ORG["@id"]}, "publisher": {"@id": ORG["@id"]},
                       "image": BASE_URL + "/static/img/og.png", "isPartOf": {"@id": BASE_URL + "/#site"}})
+    if p['key'] in ('pprov', 'pprovs'):
+        th = lang == 'th'
+        items = [('ราคาข้าวเปลือก' if th else 'Paddy prices', url_for('/', lang)),
+                 ('รายจังหวัด' if th else 'By province', url_for('/prices/province/', lang))]
+        if p['key'] == 'pprov':
+            items.append((p['pv'][lang]['name'], url))
+            if p['pv'][lang]['faq']:
+                graph.append({"@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": q,
+                              "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in p['pv'][lang]['faq']]})
+        graph.append({"@type": "BreadcrumbList", "itemListElement": [
+            {"@type": "ListItem", "position": i + 1, "name": n, "item": BASE_URL + u} for i, (n, u) in enumerate(items)]})
     if p['key'] in ('fertilizer', 'fformula', 'fblend', 'frice', 'fbrand', 'fworld', 'fprov', 'fprovs', 'freports'):
         th = lang == 'th'
         items = [('ราคาปุ๋ย' if th else 'Fertilizer prices', url_for('/fertilizer/', lang))]
@@ -571,6 +616,14 @@ def main():
                                  generated=PRICES.get('generated'))
                 ctx['paddy'] = [st for st in (pp.stats(PRICES, k) for k in PADDY_HOME) if st and st['thb']]
                 ctx['paddy_faq'] = pp.paddy_faq(PRICES, lang)
+            if p['key'] in ('prices', 'pprov', 'pprovs'):
+                ctx['provinces'] = PROVINCES
+            if p['key'] == 'prices':
+                ctx['pcards'] = pv.cards(PRICES, ['white', 'napi', 'glu', 'hm', 'pathum'], lang)
+            if p['key'] == 'pprov':
+                ctx['pv'] = p['pv'][lang]
+            if p['key'] == 'pprovs':
+                ctx['pi'] = p['pi'][lang]
             if p['key'] == 'moisture':
                 _r = [x for x in (pp.stats(PRICES, k) for k in ('dit_paddy', 'dit_paddy_hm', 'dit_paddy_glu')) if x and x['thb']]
                 ctx['paddy_now'] = dict(d=pp.fdate(_r[0]['date'], lang), rows=[dict(th=x['th'], en=x['en'], kg=pp.kg(x['thb'])) for x in _r]) if _r else None

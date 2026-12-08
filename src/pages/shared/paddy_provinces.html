@@ -1,0 +1,18 @@
+{% from '_paddy.html' import paddy_cards, province_picker %}
+{% set th = lang == 'th' %}
+<section class="article prices">
+  <div class="wrap">
+    <p class="crumbs"><a href="{{ prefix }}/">{{ 'ราคาข้าวเปลือก' if th else 'Paddy prices' }}</a> › {{ 'รายจังหวัด' if th else 'By province' }}</p>
+    <h1>{{ 'ราคาข้าวเปลือกรายจังหวัด วันนี้' if th else 'Paddy prices by province' }}</h1>
+    <p class="lead px-lead">{{ 'เลือกจังหวัดเพื่อดูราคาข้าวเปลือกวันนี้ เรียงตามข้าวที่ปลูกในพื้นที่ ราคาข้าวสดความชื้น 25% เครื่องคำนวณเงินที่จะได้ และราคาปุ๋ยในจังหวัดเทียบกับราคาข้าว' if th else 'Pick a province for today’s paddy prices ordered by what is grown there, fresh-paddy prices, a payout calculator and local fertilizer prices against paddy.' }}</p>
+    {{ province_picker(provinces, th, prefix) }}
+    {{ paddy_cards(pi.cards, th, prefix) }}
+    {% for g in pi.groups %}
+    <div class="narrow">
+      <h2>{{ g.name }}</h2>
+      <p class="fine">{{ ('ข้าวหลัก: ' if th else 'Main rice: ') ~ (g.types | join(', ')) }}</p>
+      <p class="prov-links">{% for r in g.rows %}<a href="{{ prefix }}/prices/province/{{ r.slug }}/">{{ r.th if th else r.en }}</a>{% if not loop.last %} · {% endif %}{% endfor %}</p>
+    </div>
+    {% endfor %}
+  </div>
+</section>
