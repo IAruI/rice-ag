@@ -1,5 +1,5 @@
 {% from '_px.html' import px_table, hub_links %}
-{% from '_paddy.html' import paddy_cards, province_picker, payout %}
+{% from '_paddy.html' import paddy_cards, freshness, province_picker, payout %}
 {% set th = lang == 'th' %}
 <section class="article prices" id="prices-app">
   <div class="wrap">
@@ -8,6 +8,7 @@
     {% if paddy %}
     <p class="lead px-lead">{% if th %}ราคาข้าวเปลือกอ้างอิงจากกรมการค้าภายใน ณ <b>{{ paddy[0].date | pxdate(lang) }}</b> เป็นบาทต่อกิโลกรัม (ข้าวเปลือกแห้ง ความชื้น 15%) อัปเดตทุกวันทำการ{% else %}Department of Internal Trade reference paddy prices on <b>{{ paddy[0].date | pxdate(lang) }}</b>, in baht per kilo (dry paddy, 15% moisture). Updated every business day.{% endif %}</p>
     {{ paddy_cards(pcards, th, prefix) }}
+    {% if pcards %}{{ freshness(pcards[0].date, th) }}{% endif %}
     {{ province_picker(provinces, th, prefix) }}
     <p class="fine paddy-links"><a href="{{ prefix }}/prices/province/">{{ 'ราคาข้าวเปลือกรายจังหวัด →' if th else 'Paddy prices by province →' }}</a> · <a href="{{ prefix }}/prices/thailand-paddy/">{{ 'ราคาข้าวเปลือกย้อนหลัง →' if th else 'Paddy price history →' }}</a> · <a href="{{ prefix }}/prices/glutinous-paddy/">{{ 'ราคาข้าวเหนียวเปลือก →' if th else 'Glutinous paddy →' }}</a> · <a href="{{ prefix }}/tools/moisture-calculator/">{{ 'ข้าวเปลือกสด ความชื้นสูง ขายได้เท่าไร →' if th else 'Wet paddy: moisture calculator →' }}</a></p>
     {% endif %}

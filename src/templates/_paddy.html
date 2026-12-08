@@ -60,3 +60,21 @@
 {% macro line_share(url, th) %}
 {% if th %}<a class="btn btn-line" href="https://social-plugins.line.me/lineit/share?url={{ url | urlencode }}" target="_blank" rel="noopener">แชร์ทาง LINE</a>{% endif %}
 {% endmacro %}
+
+{# Note under the paddy cards when DIT's latest price is not today's (weekends, holidays, before the
+   afternoon posting). Worked out in the visitor's browser on Bangkok time, so it stays right between builds. #}
+{% macro freshness(date, th) %}
+<p class="paddy-fresh fine" data-last="{{ date.isoformat() }}" hidden></p>
+<script>
+(function(){var el=document.currentScript.previousElementSibling,last=el.getAttribute('data-last'),th={{ 'true' if th else 'false' }};
+var now=new Date(Date.now()+7*3600e3),today=now.toISOString().slice(0,10);if(last>=today)return;
+var d=new Date(last+'T00:00:00Z'),t=new Date(today+'T00:00:00Z'),biz=0;
+for(var x=new Date(d.getTime()+864e5);x<t;x=new Date(x.getTime()+864e5)){var w=x.getUTCDay();if(w&&w<6)biz++}
+var wd=t.getUTCDay(),lastTxt=d.toLocaleDateString(th?'th-TH':'en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
+var msg;
+if(biz===0&&wd>0&&wd<6)msg=th?('ราคาของวันนี้กรมการค้าภายในจะประกาศช่วงบ่าย ราคาล่าสุดคือวันที่ '+lastTxt):('Today’s DIT prices are posted in the afternoon; latest is '+lastTxt+'.');
+else if(biz<=3)msg=th?('กรมการค้าภายในไม่ประกาศราคาในวันเสาร์ อาทิตย์ และวันหยุดราชการ ราคาล่าสุดคือวันที่ '+lastTxt):('DIT does not publish on weekends or public holidays; latest is '+lastTxt+'.');
+else msg=th?('ยังไม่มีราคาใหม่จากกรมการค้าภายในตั้งแต่วันที่ '+lastTxt):('No new DIT prices since '+lastTxt+'.');
+el.textContent=msg;el.hidden=false})();
+</script>
+{% endmacro %}
