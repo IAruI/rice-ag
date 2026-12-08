@@ -17,8 +17,6 @@
     <p class="fine" id="px-updated">{% if px.generated %}{{ 'อัปเดตข้อมูล' if th else 'Data updated' }}: {{ px.generated | pxdate(lang) }}{% endif %}</p>
     <p class="px-status fine"{% if px.groups %} hidden{% endif %}>{{ 'กำลังโหลดข้อมูลราคา…' if th else 'Loading prices…' }}</p>
 
-    {{ payout(pcards, th) }}
-
     <div class="px-range" id="px-range" role="group" aria-label="{{ 'ช่วงเวลา' if th else 'Date range' }}"></div>
 
     <div class="px-cards">
@@ -118,5 +116,7 @@
       <div id="px-sources"></div>
       <p class="fine">{{ 'ข้อมูลเพื่อการศึกษาและอ้างอิงเท่านั้น ไม่ใช่คำแนะนำในการซื้อขาย' if th else 'For information only. Not trading advice.' }}</p>
     </div>
+
+    {{ payout(pcards, th) }}
   </div>
 </section>
