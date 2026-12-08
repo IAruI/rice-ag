@@ -1,4 +1,4 @@
-{% from '_paddy.html' import paddy_cards, province_picker %}
+{% from '_paddy.html' import paddy_cards, freshness, province_picker %}
 {% set th = lang == 'th' %}
 <section class="article prices">
   <div class="wrap">
@@ -7,6 +7,7 @@
     <p class="lead px-lead">{{ 'เลือกจังหวัดเพื่อดูราคาข้าวเปลือกวันนี้ เรียงตามข้าวที่ปลูกในพื้นที่ ราคาข้าวสดความชื้น 25% เครื่องคำนวณเงินที่จะได้ และราคาปุ๋ยในจังหวัดเทียบกับราคาข้าว' if th else 'Pick a province for today’s paddy prices ordered by what is grown there, fresh-paddy prices, a payout calculator and local fertilizer prices against paddy.' }}</p>
     {{ province_picker(provinces, th, prefix) }}
     {{ paddy_cards(pi.cards, th, prefix) }}
+    {% if pi.cards %}{{ freshness(pi.cards[0].date, th) }}{% endif %}
     {% for g in pi.groups %}
     <div class="narrow">
       <h2>{{ g.name }}</h2>
