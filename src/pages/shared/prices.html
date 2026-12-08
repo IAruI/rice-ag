@@ -6,7 +6,7 @@
     {# Paddy first: "ราคาข้าวเปลือกวันนี้" is the top search query (Search Console, Dec 2026). #}
     <h1>{{ 'ราคาข้าวเปลือกวันนี้' if th else 'Thai paddy prices today' }}</h1>
     {% if paddy %}
-    <p class="lead px-lead">{% if th %}ราคาข้าวเปลือกอ้างอิงจากกรมการค้าภายใน ณ <b>{{ paddy[0].date | pxdate(lang) }}</b> เป็นบาทต่อกิโลกรัม (ข้าวเปลือกแห้ง ความชื้น 15%) อัปเดตทุกวันทำการ{% else %}Department of Internal Trade reference paddy prices on <b>{{ paddy[0].date | pxdate(lang) }}</b>, in baht per kilo (dry paddy, 15% moisture). Updated every business day.{% endif %}</p>
+    <p class="lead px-lead">{% if th %}ราคาข้าวเปลือกอ้างอิงจากกรมการค้าภายใน ณ <b>{{ paddy[0].date | pxdate(lang) }}</b> เป็นบาทต่อกิโลกรัม ราคาอ้างอิงคือข้าวเปลือกแห้งความชื้น 15% ถ้าขายข้าวเกี่ยวสด กดเลือกความชื้นด้านล่าง อัปเดตทุกวันทำการ{% else %}Department of Internal Trade reference paddy prices on <b>{{ paddy[0].date | pxdate(lang) }}</b>, in baht per kilo. The reference is dry paddy at 15% moisture; selling fresh paddy? Pick its moisture below. Updated every business day.{% endif %}</p>
     {{ paddy_cards(pcards, th, prefix) }}
     {% if pcards %}{{ freshness(pcards[0].date, th) }}{% endif %}
     <p class="fine paddy-links"><a href="{{ prefix }}/prices/thailand-paddy/">{{ 'ราคาข้าวเปลือกย้อนหลัง →' if th else 'Paddy price history →' }}</a> · <a href="{{ prefix }}/prices/glutinous-paddy/">{{ 'ราคาข้าวเหนียวเปลือก →' if th else 'Glutinous paddy →' }}</a> · <a href="{{ prefix }}/tools/moisture-calculator/">{{ 'ข้าวเปลือกสด ความชื้นสูง ขายได้เท่าไร →' if th else 'Wet paddy: moisture calculator →' }}</a></p>
@@ -29,7 +29,7 @@
 
     <h2 class="px-sec">{{ 'ราคาข้าวส่งออกและตลาดโลก' if th else 'Export and world rice prices' }}</h2>
     {% if th %}
-    <p class="px-lead">ราคาส่งออกข้าวของไทย เวียดนาม อินเดีย สหรัฐฯ อุรุกวัย และปากีสถาน เป็นดอลลาร์สหรัฐต่อตัน ราคาข้าวไทยแสดงเป็นบาทด้วย อัปเดตอัตโนมัติทุกวัน</p>
+    <p class="px-lead">ราคาส่งออกข้าวของไทย เวียดนาม อินเดีย สหรัฐฯ อุรุกวัย และปากีสถาน แสดงเป็นบาทต่อตัน แปลงจากดอลลาร์ด้วยอัตราแลกเปลี่ยนของแต่ละวัน อัปเดตอัตโนมัติทุกวัน</p>
     {% else %}
     <p class="px-lead">Export prices for Thai, Vietnamese, Indian, US, Uruguayan and Pakistani rice in US dollars per tonne, with Thai prices also in baht. Updated automatically every day.</p>
     {% endif %}
