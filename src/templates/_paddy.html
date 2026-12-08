@@ -1,5 +1,4 @@
-{# Paddy price cards, fresh-paddy payout calculator and province picker, shared by the homepage
-   and the province pages. Cards come from paddyprov.cards(). #}
+{# Paddy price cards and fresh-paddy payout calculator for the homepage. Cards come from paddyprov.cards(). #}
 
 {% macro paddy_cards(cards, th, prefix) %}
 <div class="paddy-grid">
@@ -18,18 +17,6 @@
 </div>
 {% endmacro %}
 
-{% macro province_picker(provinces, th, prefix, current=None) %}
-<form class="prov-pick" onsubmit="var v=this.querySelector('select').value;if(v)location.href=v;return false">
-  <label for="prov-sel">{{ 'ดูราคาข้าวเปลือกจังหวัดของคุณ' if th else 'Paddy prices in your province' }}</label>
-  <span class="prov-row">
-    <select id="prov-sel" onchange="if(this.value)location.href=this.value">
-      <option value="">{{ '— เลือกจังหวัด (77 จังหวัด) —' if th else '— Choose a province —' }}</option>
-      {% for r in provinces | sort(attribute=('th' if th else 'en')) %}<option value="{{ prefix }}/prices/province/{{ r.slug }}/"{% if current == r.slug %} selected{% endif %}>{{ r.th if th else r.en }}</option>{% endfor %}
-    </select>
-    <noscript><button class="btn btn-primary" type="submit">{{ 'ไป' if th else 'Go' }}</button></noscript>
-  </span>
-</form>
-{% endmacro %}
 
 {% macro payout(cards, th, pick=None) %}
 <div class="card payout" id="payout">
