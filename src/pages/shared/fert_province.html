@@ -10,7 +10,6 @@
     <p class="fine">{% if th %}ราคาจำหน่ายปลีกแนะนำปุ๋ยเคมี ประกาศสำนักงานคณะกรรมการกลางว่าด้วยราคาสินค้าและบริการ ฉบับที่ {{ D.no }} ซึ่งคิดจากราคาหน้าโรงงานบวกค่าขนส่งถึงอำเภอเมือง กระสอบ 50 กก.{% else %}Recommended retail prices from the Department of Internal Trade (price committee announcement No.{{ D.no }}), worked out as the ex-factory price plus delivery to the provincial capital. 50 kg bags.{% endif %}
       <a href="{{ D.url }}" rel="nofollow">PDF</a></p>
     {{ fert_nav(prefix, lang) }}
-    <p class="fine"><a href="{{ prefix }}/prices/province/{{ P.row.slug }}/">{{ ('ราคาข้าวเปลือกวันนี้ ' ~ P.name) if th else ('Paddy prices in ' ~ P.name) }} →</a></p>
 
     {% if F.local.dit_new %}<p class="card px-note">{{ 'กรมการค้าภายในออกประกาศราคาแนะนำฉบับใหม่แล้ว rice.ag กำลังอัปเดตตัวเลข' if th else 'DIT has published a newer recommended-price list; rice.ag is updating these numbers.' }}</p>{% endif %}
 

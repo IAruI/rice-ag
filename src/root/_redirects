@@ -8,3 +8,8 @@
 /prices/     /           301
 /en/prices   /en/        301
 /en/prices/  /en/        301
+# Dec 2026: province paddy pages removed (no provincial paddy price data); send them to the paddy prices
+/prices/province      /         301
+/prices/province/*    /         301
+/en/prices/province   /en/      301
+/en/prices/province/* /en/      301
