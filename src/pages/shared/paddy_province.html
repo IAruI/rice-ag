@@ -1,4 +1,4 @@
-{% from '_paddy.html' import paddy_cards, payout, province_picker, line_share %}
+{% from '_paddy.html' import paddy_cards, freshness, payout, province_picker, line_share %}
 {% set th = lang == 'th' %}
 {% set P = pv %}
 <section class="article prices">
@@ -9,6 +9,7 @@
     <p class="lead px-lead">{% if th %}ราคาข้าวเปลือกอ้างอิงจากกรมการค้าภายใน ณ <b>{{ P.date }}</b> เรียงตามข้าวที่ปลูกมากใน{{ P.region.name }}: {{ P.main.full }} กิโลละ <b>{{ '%.2f' | format(P.main.kg) }}</b> บาท (ตันละ {{ '{:,.0f}'.format(P.main.t) }} บาท) ข้าวเกี่ยวสดความชื้น 25% ไม่เกินกิโลละ {{ '%.2f' | format(P.main.fresh) }} บาท{% else %}DIT reference paddy prices on <b>{{ P.date }}</b>, ordered by what the {{ P.region.name }} grows: {{ P.main.full }} at <b>{{ '%.2f' | format(P.main.kg) }}</b> baht/kg ({{ '{:,.0f}'.format(P.main.t) }} a tonne); fresh paddy at 25% moisture up to {{ '%.2f' | format(P.main.fresh) }} baht/kg.{% endif %}</p>
     {% endif %}
     {{ paddy_cards(P.cards, th, prefix) }}
+    {% if P.cards %}{{ freshness(P.cards[0].date, th) }}{% endif %}
     <p class="fine">{% if th %}ราคาข้าวเปลือกแห้งความชื้น 15% เป็นราคาอ้างอิงระดับประเทศ ราคาที่โรงสีใน{{ P.name }}รับซื้อจริงอาจสูงหรือต่ำกว่านี้ตามคุณภาพ ความชื้น และค่าขนส่ง ควรโทรถามโรงสีหรือสหกรณ์ใกล้บ้านก่อนขาย{% else %}Dry paddy at 15% moisture, national reference prices. Mills in {{ P.name }} may pay more or less depending on quality, moisture and transport; call nearby mills or co-ops before selling.{% endif %}</p>
     <p class="paddy-share">{{ line_share(base_url ~ url, th) }}</p>
 
