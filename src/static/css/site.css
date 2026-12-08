@@ -217,7 +217,14 @@ details.adv summary{cursor:pointer;font-weight:600;font-size:.92rem;margin-top:8
 .paddy-m{display:flex;gap:4px 10px;flex-wrap:wrap;font-size:.8rem}
 .paddy-m .up{color:var(--green)}
 .paddy-m .down{color:#b5452f}
-.paddy-f{font-size:.85rem;color:var(--ink);background:var(--green-soft);border-radius:6px;padding:2px 6px;margin:3px 0;align-self:flex-start}
+.paddy-moist[hidden]{display:none}
+.paddy-moist{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:14px 0 4px}
+.paddy-moist-l{font-weight:600;margin-right:4px}
+.paddy-mb{background:var(--surface);color:var(--ink);border:1px solid var(--line);padding:8px 13px;font-size:.92rem;border-radius:999px}
+.paddy-mb[aria-pressed="true"]{background:var(--green);color:var(--surface);border-color:var(--green)}
+.paddy-at{font-size:.8rem;color:var(--muted)}
+.paddy-wet .paddy-kg b{color:var(--gold)}
+.paddy-wet .paddy-at{color:var(--gold);font-weight:600}
 .prov-pick{display:flex;flex-direction:column;gap:6px;margin:14px 0;max-width:460px}
 .prov-pick label{font-weight:600}
 .prov-pick select{font:inherit;font-size:1rem;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);width:100%}

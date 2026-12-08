@@ -1,13 +1,21 @@
 {# Paddy price cards and fresh-paddy payout calculator for the homepage. Cards come from paddyprov.cards(). #}
 
 {% macro paddy_cards(cards, th, prefix) %}
+{# One price per card at one moisture level. Default 15% (the DIT reference); the buttons recompute
+   every card at the dry-weight ceiling for that moisture: price x (100 - m) / 85. #}
+<div class="paddy-moist" role="group" aria-label="{{ 'ความชื้นข้าวเปลือก' if th else 'Paddy moisture' }}" hidden>
+  <span class="paddy-moist-l">{{ 'ความชื้นข้าวที่ขาย' if th else 'Moisture of your paddy' }}</span>
+  {% for m, lab in [(15, ('แห้ง 15%' if th else 'Dry 15%')), (20, '20%'), (25, ('เกี่ยวสด 25%' if th else 'Fresh 25%')), (30, '30%')] %}
+  <button type="button" class="btn paddy-mb" data-m="{{ m }}" aria-pressed="{{ 'true' if m == 15 else 'false' }}">{{ lab }}</button>
+  {% endfor %}
+</div>
 <div class="paddy-grid">
   {% for c in cards %}
-  <a class="card paddy-card" href="{{ prefix }}/prices/{{ c.hub }}/">
+  <a class="card paddy-card" href="{{ prefix }}/prices/{{ c.hub }}/" data-kg="{{ c.kg }}">
     <span class="paddy-n">{{ c.full }}</span>
     <span class="paddy-kg"><b>{{ '%.2f' | format(c.kg) }}</b> {{ 'บาท/กก.' if th else 'baht/kg' }}</span>
-    <span class="paddy-t">{{ 'ตันละ (เกวียนละ)' if th else 'per tonne' }} {{ '{:,.0f}'.format(c.t) }} {{ 'บาท' if th else 'baht' }}</span>
-    <span class="paddy-f">{{ 'ข้าวสด (ชื้น 25%) ไม่เกิน' if th else 'Fresh (25% moisture) up to' }} <b>{{ '%.2f' | format(c.fresh) }}</b></span>
+    <span class="paddy-t">{{ 'ตันละ (เกวียนละ)' if th else 'per tonne' }} <span class="paddy-tv">{{ '{:,.0f}'.format(c.t) }}</span> {{ 'บาท' if th else 'baht' }}</span>
+    <span class="paddy-at">{{ 'ที่ความชื้น' if th else 'at' }} <span class="paddy-atv">15</span>%<span class="paddy-ats">{{ ' (ข้าวแห้ง)' if th else ' moisture (dry)' }}</span></span>
     <span class="paddy-m">
       {% if c.w1 is not none %}<span class="{{ 'up' if c.w1 > 0.05 else ('down' if c.w1 < -0.05 else '') }}">{{ '7 วัน' if th else '7 days' }} {{ c.w1 | pxpct }}</span>{% endif %}
       {% if c.m1 is not none %}<span class="{{ 'up' if c.m1 > 0.05 else ('down' if c.m1 < -0.05 else '') }}">{{ '1 เดือน' if th else '1 mo' }} {{ c.m1 | pxpct }}</span>{% endif %}
@@ -15,6 +23,21 @@
   </a>
   {% endfor %}
 </div>
+<p class="fine paddy-moist-note" hidden>{{ 'ราคาสูงสุดตามน้ำหนักข้าวแห้ง ก่อนหักค่าอบ สิ่งเจือปน และข้าวเสีย โรงสีมักจ่ายต่ำกว่านี้' if th else 'Dry-weight ceiling before drying charges, dockage and damaged grain; mills usually pay less.' }}</p>
+<script>
+(function(){var g=document.currentScript.previousElementSibling.previousElementSibling,bar=g.previousElementSibling,note=document.currentScript.previousElementSibling,th={{ 'true' if th else 'false' }};
+var L=th?'th-TH':'en-US';bar.hidden=false;
+function set(m){var k=Math.min(1,(100-m)/85);
+  bar.querySelectorAll('button').forEach(function(b){b.setAttribute('aria-pressed',+b.dataset.m===m)});
+  g.querySelectorAll('.paddy-card').forEach(function(c){var kg=+c.dataset.kg*k;
+    c.querySelector('.paddy-kg b').textContent=kg.toLocaleString(L,{minimumFractionDigits:2,maximumFractionDigits:2});
+    c.querySelector('.paddy-tv').textContent=Math.round(kg*1000).toLocaleString(L);
+    c.querySelector('.paddy-atv').textContent=m;
+    c.querySelector('.paddy-ats').textContent=m===15?(th?' (ข้าวแห้ง)':' moisture (dry)'):(th?' (ราคาสูงสุด)':' moisture (ceiling)');
+    c.classList.toggle('paddy-wet',m!==15)});
+  note.hidden=m===15}
+bar.querySelectorAll('button').forEach(function(b){b.addEventListener('click',function(){set(+b.dataset.m)})})})();
+</script>
 {% endmacro %}
 
 
