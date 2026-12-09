@@ -67,10 +67,6 @@ bar.querySelectorAll('button').forEach(function(b){b.addEventListener('click',fu
 </div>
 {% endmacro %}
 
-{% macro line_share(url, th) %}
-{% if th %}<a class="btn btn-line" href="https://social-plugins.line.me/lineit/share?url={{ url | urlencode }}" target="_blank" rel="noopener">แชร์ทาง LINE</a>{% endif %}
-{% endmacro %}
-
 {# Note under the paddy cards when DIT's latest price is not today's (weekends, holidays, before the
    afternoon posting). Worked out in the visitor's browser on Bangkok time, so it stays right between builds. #}
 {% macro freshness(date, th) %}

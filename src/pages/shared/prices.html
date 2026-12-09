@@ -11,9 +11,6 @@
     {% if pcards %}{{ freshness(pcards[0].date, th) }}{% endif %}
     <p class="fine paddy-links"><a href="{{ prefix }}/prices/thailand-paddy/">{{ 'ราคาข้าวเปลือกย้อนหลัง →' if th else 'Paddy price history →' }}</a> · <a href="{{ prefix }}/prices/glutinous-paddy/">{{ 'ราคาข้าวเหนียวเปลือก →' if th else 'Glutinous paddy →' }}</a> · <a href="{{ prefix }}/tools/moisture-calculator/">{{ 'ข้าวเปลือกสด ความชื้นสูง ขายได้เท่าไร →' if th else 'Wet paddy: moisture calculator →' }}</a></p>
     {% endif %}
-    {% if th %}
-    <p class="paddy-share"><a class="btn btn-line" href="https://social-plugins.line.me/lineit/share?url={{ (base_url ~ '/') | urlencode }}" target="_blank" rel="noopener">แชร์ราคาข้าวเปลือกวันนี้ทาง LINE</a></p>
-    {% endif %}
     <p class="fine" id="px-updated">{% if px.generated %}{{ 'อัปเดตข้อมูล' if th else 'Data updated' }}: {{ px.generated | pxdate(lang) }}{% endif %}</p>
     <p class="px-status fine"{% if px.groups %} hidden{% endif %}>{{ 'กำลังโหลดข้อมูลราคา…' if th else 'Loading prices…' }}</p>
 
