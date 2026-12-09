@@ -17488,7 +17488,6 @@ date,series_id,series,usd_per_tonne
 2022-11-09,dit_paddy_supan,"White paddy 5%, wet season, Suphan Buri",253.7
 2022-11-09,dit_w5,"White rice 5%, Bangkok wholesale",405.6
 2022-11-10,dit_glu,"Glutinous RD6 milled, Bangkok wholesale",553.3
-2022-11-10,dit_hm,"Hom Mali 100% grade 1, Bangkok wholesale",562.8
 2022-11-10,dit_paddy,White paddy,249.5
 2022-11-10,dit_paddy_glu,"Glutinous paddy, long grain",292.9
 2022-11-10,dit_paddy_hm,Hom Mali paddy,420.4
@@ -17496,7 +17495,6 @@ date,series_id,series,usd_per_tonne
 2022-11-10,dit_paddy_supan,"White paddy 5%, wet season, Suphan Buri",253.6
 2022-11-10,dit_w5,"White rice 5%, Bangkok wholesale",405.5
 2022-11-11,dit_glu,"Glutinous RD6 milled, Bangkok wholesale",567.0
-2022-11-11,dit_hm,"Hom Mali 100% grade 1, Bangkok wholesale",576.7
 2022-11-11,dit_paddy,White paddy,255.7
 2022-11-11,dit_paddy_glu,"Glutinous paddy, long grain",300.2
 2022-11-11,dit_paddy_hm,Hom Mali paddy,430.8
@@ -17507,7 +17505,6 @@ date,series_id,series,usd_per_tonne
 2022-11-11,th_5,Thailand white rice 5%,433.0
 2022-11-11,th_a1s,Thai broken A1 Super,395.0
 2022-11-14,dit_glu,"Glutinous RD6 milled, Bangkok wholesale",569.3
-2022-11-14,dit_hm,"Hom Mali 100% grade 1, Bangkok wholesale",579.0
 2022-11-14,dit_paddy,White paddy,256.7
 2022-11-14,dit_paddy_glu,"Glutinous paddy, long grain",301.4
 2022-11-14,dit_paddy_hm,Hom Mali paddy,428.4
@@ -17515,7 +17512,6 @@ date,series_id,series,usd_per_tonne
 2022-11-14,dit_paddy_supan,"White paddy 5%, wet season, Suphan Buri",258.1
 2022-11-14,dit_w5,"White rice 5%, Bangkok wholesale",414.4
 2022-11-15,dit_glu,"Glutinous RD6 milled, Bangkok wholesale",574.6
-2022-11-15,dit_hm,"Hom Mali 100% grade 1, Bangkok wholesale",584.4
 2022-11-15,dit_paddy,White paddy,259.1
 2022-11-15,dit_paddy_glu,"Glutinous paddy, long grain",307.0
 2022-11-15,dit_paddy_hm,Hom Mali paddy,432.3
@@ -26140,3 +26136,20 @@ date,series_id,series,usd_per_tonne
 2026-12-08,dit_paddy_pathum,Pathum Thani fragrant paddy,366.2
 2026-12-08,dit_paddy_supan,"White paddy 5%, wet season, Suphan Buri",311.6
 2026-12-08,dit_w5,"White rice 5%, Bangkok wholesale",503.5
+2026-12-09,dit_glu,"Glutinous RD6 milled, Bangkok wholesale",764.9
+2026-12-09,dit_hm,"Hom Mali 100% grade 1, Bangkok wholesale",1091.3
+2026-12-09,dit_paddy,White paddy,292.4
+2026-12-09,dit_paddy_glu,"Glutinous paddy, long grain",360.3
+2026-12-09,dit_paddy_hm,Hom Mali paddy,487.3
+2026-12-09,dit_paddy_pathum,Pathum Thani fragrant paddy,366.2
+2026-12-09,dit_paddy_supan,"White paddy 5%, wet season, Suphan Buri",311.6
+2026-12-09,dit_w5,"White rice 5%, Bangkok wholesale",503.5
+2026-12-09,th_100b,Thai white 100% grade B,541.0
+2026-12-09,th_25,Thai white 25%,518.0
+2026-12-09,th_5,Thailand white rice 5%,535.0
+2026-12-09,th_a1s,Thai broken A1 Super,461.0
+2026-12-09,th_glu,Thai glutinous 10%,881.0
+2026-12-09,th_hm,Thai Hom Mali (premium),1090.0
+2026-12-09,th_hmbrk,Thai Hom Mali broken A1 Super,495.0
+2026-12-09,th_jas,Thai jasmine (Pathum fragrant),772.0
+2026-12-09,th_pb,Thai parboiled 100%,550.0
