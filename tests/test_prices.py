@@ -192,3 +192,24 @@ def main():
 
 if __name__ == '__main__':
     main()
+
+
+def test_bad_points_dropped():
+    """Known source errors (BAD_POINTS) never reach prices.json, built here from the real raw stores."""
+    tmp = Path(tempfile.mkdtemp())
+    shutil.copytree(ROOT / 'data' / 'raw', tmp / 'raw')
+    old = fp.RAW, fp.OUT
+    try:
+        fp.RAW, fp.OUT = tmp / 'raw', tmp / 'out'
+        with mock.patch.object(sys, 'argv', ['x', '--no-fetch']):
+            fp.main()
+        s = json.loads((fp.OUT / 'prices.json').read_text())['series']['dit_hm']
+    finally:
+        fp.RAW, fp.OUT = old
+        shutil.rmtree(tmp, ignore_errors=True)
+    days = {(dt.date(1970, 1, 1) + dt.timedelta(days=d)).isoformat() for d in s['d']}
+    assert days and not days & {'2022-11-10', '2022-11-11', '2022-11-14', '2022-11-15'}
+
+
+if __name__ == '__main__':
+    test_bad_points_dropped(); print('bad points ok')

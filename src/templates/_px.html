@@ -13,12 +13,12 @@
 <tbody>
 {% if label %}<tr class="px-grp"><th colspan="8" scope="colgroup">{{ label }}</th></tr>{% endif %}
 {% for r in rows %}
-<tr>
+<tr{% if r.stale %} class="px-row-old"{% endif %}>
   <th scope="row">{{ r.th if th else r.en }}</th>
   <td>{{ ('ข้าวเปลือก' if th else 'paddy') if r.paddy else ('ข้าวสาร' if th else 'milled') }} · {{ r.s.market[lang] }}</td>
   {% if th %}<td class="num">{{ r.thb | pxnum if r.thb else '' }}</td><td class="num">{{ r.usd | pxnum }}</td>{% else %}<td class="num">{{ r.usd | pxnum }}</td>
   <td class="num">{{ r.thb | pxnum if r.thb else '' }}</td>{% endif %}
-  <td>{{ r.date | pxdate(lang) }} · {{ FREQ[r.freq] }}</td>
+  <td>{{ r.date | pxdate(lang) }} · {{ FREQ[r.freq] }}{% if r.stale %} <span class="px-old">{{ 'ข้อมูลเก่า แหล่งข้อมูลยังไม่อัปเดต' if th else 'old: source has not updated' }}</span>{% endif %}</td>
   <td class="num">{{ r.m1 | pxpct }}</td>
   <td class="num">{{ r.y1 | pxpct }}</td>
   <td>{{ r | pxsrc(lang) }}</td>

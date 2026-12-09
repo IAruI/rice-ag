@@ -6,15 +6,15 @@
   <div class="wrap">
     <p class="crumbs"><a href="{{ prefix }}/fertilizer/">{{ 'ราคาปุ๋ย' if th else 'Fertilizer prices' }}</a> › {{ 'ตลาดโลก' if th else 'World' }} › {{ wp.th if th else wp.en }}</p>
     <h1>{{ (wp.title_th ~ ' วันนี้') if th else (wp.title_en ~ ' today') }}</h1>
-    <p class="lead px-lead">{% if th %}{{ wp.th }} ในตลาดโลกเฉลี่ย {{ X.usd | pxnum }} ดอลลาร์ต่อตันในเดือน{{ X.date | pxmonth(lang) }}{% if X.m1 is not none %} {{ 'เพิ่มขึ้น' if X.m1 > 0 else 'ลดลง' }} {{ '%.1f' % (X.m1 | abs) }}% จากเดือนก่อน{% endif %}{% if X.y1 is not none %} และ{{ 'เพิ่มขึ้น' if X.y1 > 0 else 'ลดลง' }} {{ '%.1f' % (X.y1 | abs) }}% ในรอบปี{% endif %} ค่าเฉลี่ย 10 ปี {{ X.avg10 | pxnum }} ดอลลาร์{% else %}{{ wp.en }} averaged ${{ X.usd | pxnum }} per tonne in {{ X.date | pxmonth(lang) }}{% if X.m1 is not none %}, {{ 'up' if X.m1 > 0 else 'down' }} {{ '%.1f' % (X.m1 | abs) }}% on the month{% endif %}{% if X.y1 is not none %} and {{ 'up' if X.y1 > 0 else 'down' }} {{ '%.1f' % (X.y1 | abs) }}% on the year{% endif %}. The 10-year average is ${{ X.avg10 | pxnum }}.{% endif %}</p>
-    <p class="fine">{{ 'ธนาคารโลก ชุดข้อมูล' if th else 'World Bank Pink Sheet series' }} “{{ wp.wb }}”, {{ 'ค่าเฉลี่ยรายเดือน ดอลลาร์สหรัฐต่อตัน ข้อมูลตั้งแต่' if th else 'monthly average, US dollars per tonne, from' }} {{ X.first[:4] | int + (543 if th else 0) }}</p>
+    <p class="lead px-lead">{% if th %}{{ wp.th }} ในตลาดโลกเฉลี่ย {{ X.usd | pxnum }} บาทต่อตัน ({{ X.usd_raw | pxnum }} ดอลลาร์) ในเดือน{{ X.date | pxmonth(lang) }}{% if X.m1 is not none %} {{ 'เพิ่มขึ้น' if X.m1 > 0 else 'ลดลง' }} {{ '%.1f' % (X.m1 | abs) }}% จากเดือนก่อน{% endif %}{% if X.y1 is not none %} และ{{ 'เพิ่มขึ้น' if X.y1 > 0 else 'ลดลง' }} {{ '%.1f' % (X.y1 | abs) }}% ในรอบปี{% endif %} ค่าเฉลี่ย 10 ปี {{ X.avg10 | pxnum }} ดอลลาร์{% else %}{{ wp.en }} averaged ${{ X.usd | pxnum }} per tonne in {{ X.date | pxmonth(lang) }}{% if X.m1 is not none %}, {{ 'up' if X.m1 > 0 else 'down' }} {{ '%.1f' % (X.m1 | abs) }}% on the month{% endif %}{% if X.y1 is not none %} and {{ 'up' if X.y1 > 0 else 'down' }} {{ '%.1f' % (X.y1 | abs) }}% on the year{% endif %}. The 10-year average is ${{ X.avg10 | pxnum }}.{% endif %}</p>
+    <p class="fine">{{ 'ธนาคารโลก ชุดข้อมูล' if th else 'World Bank Pink Sheet series' }} “{{ wp.wb }}”, {{ 'ค่าเฉลี่ยรายเดือน ประกาศเป็นดอลลาร์สหรัฐ แปลงเป็นบาทต่อตันด้วยอัตราแลกเปลี่ยนของแต่ละเดือน ข้อมูลตั้งแต่' if th else 'monthly average, US dollars per tonne, from' }} {{ X.first[:4] | int + (543 if th else 0) }}</p>
     {{ fert_nav(prefix, lang) }}
 
     <ul class="px-kg">
-      <li class="card px-kgc"><span class="px-kgn">{{ 'ล่าสุด' if th else 'Latest' }}</span><span class="px-kgv"><b>{{ X.usd | pxnum }}</b> USD/t</span><span class="px-kgs">{{ X.date | pxmonth(lang) }}{% if X.w.thb_bag %} · ≈ {{ X.w.thb_bag | pxnum }} {{ 'บาท/50 กก.' if th else 'baht/50 kg' }}{% endif %}</span></li>
+      <li class="card px-kgc"><span class="px-kgn">{{ 'ล่าสุด' if th else 'Latest' }}</span><span class="px-kgv"><b>{{ X.usd | pxnum }}</b> {{ X.unit }}</span><span class="px-kgs">{{ X.date | pxmonth(lang) }}{% if X.w.thb_bag %} · ≈ {{ X.w.thb_bag | pxnum }} {{ 'บาท/50 กก.' if th else 'baht/50 kg' }}{% endif %}</span></li>
       <li class="card px-kgc"><span class="px-kgn">{{ '1 ปี' if th else '1 year' }}</span><span class="px-kgv"><b>{{ X.y1 | pxpct if X.y1 is not none else '–' }}</b></span><span class="px-kgs">{{ '1 เดือน' if th else '1 month' }} {{ X.m1 | pxpct if X.m1 is not none else '–' }}</span></li>
-      <li class="card px-kgc"><span class="px-kgn">{{ 'สูงสุดเป็นประวัติการณ์' if th else 'Record high' }}</span><span class="px-kgv"><b>{{ X.ath[1] | pxnum }}</b> USD/t</span><span class="px-kgs">{{ X.ath[0] | pxmonth(lang) }}</span></li>
-      <li class="card px-kgc"><span class="px-kgn">{{ 'ค่าเฉลี่ย 10 ปี' if th else '10-year average' }}</span><span class="px-kgv"><b>{{ X.avg10 | pxnum }}</b> USD/t</span><span class="px-kgs">{{ 'ล่าสุด' if th else 'Latest' }} {{ ((X.usd / X.avg10 - 1) * 100) | pxpct }}</span></li>
+      <li class="card px-kgc"><span class="px-kgn">{{ 'สูงสุดเป็นประวัติการณ์' if th else 'Record high' }}</span><span class="px-kgv"><b>{{ X.ath[1] | pxnum }}</b> {{ X.unit }}</span><span class="px-kgs">{{ X.ath[0] | pxmonth(lang) }}</span></li>
+      <li class="card px-kgc"><span class="px-kgn">{{ 'ค่าเฉลี่ย 10 ปี' if th else '10-year average' }}</span><span class="px-kgv"><b>{{ X.avg10 | pxnum }}</b> {{ X.unit }}</span><span class="px-kgs">{{ 'ล่าสุด' if th else 'Latest' }} {{ ((X.usd / X.avg10 - 1) * 100) | pxpct }}</span></li>
     </ul>
 
     <div class="card px-card" id="world">
@@ -38,7 +38,7 @@
 
     <h2>{{ 'รายเดือน 24 เดือนล่าสุด' if th else 'Monthly, last 24 months' }}</h2>
     <div class="table-scroll" tabindex="0" role="region" aria-label="{{ 'รายเดือน' if th else 'Monthly' }}"><table class="px-table">
-      <thead><tr><th scope="col">{{ 'เดือน' if th else 'Month' }}</th><th scope="col" class="num">USD/t</th></tr></thead>
+      <thead><tr><th scope="col">{{ 'เดือน' if th else 'Month' }}</th><th scope="col" class="num">{{ X.unit }}</th></tr></thead>
       <tbody>{% for d, v in X.months %}<tr><th scope="row">{{ d | pxmonth(lang) }}</th><td class="num">{{ '%.1f' % v }}</td></tr>{% endfor %}</tbody>
     </table></div>
 

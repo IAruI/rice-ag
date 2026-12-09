@@ -41,6 +41,15 @@ def save_raw(src, store):
     (RAW / f'{src}.json').write_text(json.dumps(store, ensure_ascii=False, indent=0, sort_keys=True), encoding='utf-8')
 
 
+# Known errors in source data, dropped when series are built (a re-fetch can't bring them back).
+# (source, raw id) -> [(first ISO date, last ISO date)]
+BAD_POINTS = {
+    # DIT milled Hom Mali 100% grade 1: 20,750 baht/t on 10-15 Nov 2022 between 32,350 and 30,050;
+    # a posting error (close to the RD6 glutinous price that week), not a market move
+    ('dit', 'R11029'): [('2022-11-10', '2022-11-15')],
+}
+
+
 def merge(store, sid, points):
     """points: iterable of (iso_date, value). Returns number of new or changed points."""
     s = store['series'].setdefault(sid, {})
@@ -379,6 +388,8 @@ def assemble(stores):
             if raw_id.endswith('*'):  # prefix match, for names a source spells inconsistently
                 raw_id = next((k for k in sorted(stores[src]['series']) if k.startswith(raw_id[:-1])), raw_id)
             pts = dict(stores[src]['series'].get(raw_id, {}))
+            for lo, hi in BAD_POINTS.get((src, raw_id), []):   # known source errors, never shown
+                pts = {d: v for d, v in pts.items() if not lo <= d <= hi}
             if not pts:
                 continue
             if meta.get('currency') == 'THB':
