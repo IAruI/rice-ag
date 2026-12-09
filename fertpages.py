@@ -246,19 +246,23 @@ WORLD_PAGES = [  # slug, World Bank series id, the World Bank's own name for the
     dict(slug='potash', key='kcl', wb='Potassium chloride', thai='0-0-60', en='Potash (potassium chloride)', th='โพแทสเซียมคลอไรด์',
          title_en='Potash price', title_th='ราคาโพแทสตลาดโลก'),
     dict(slug='tsp', key='tsp', wb='TSP', thai=None, en='TSP (triple superphosphate)', th='TSP (ทริปเปิลซูเปอร์ฟอสเฟต)',
-         title_en='TSP price', title_th='ราคา TSP ตลาดโลก'),
+         title_en='Triple superphosphate (TSP) price', title_th='ราคา TSP ตลาดโลก'),
     dict(slug='phosphate-rock', key='rock', wb='Phosphate rock', thai=None, en='Phosphate rock', th='หินฟอสเฟต',
          title_en='Phosphate rock price', title_th='ราคาหินฟอสเฟตตลาดโลก'),
 ]
 
 
-def world_fill(wp, F):
-    """Facts for one world benchmark page, from fertilizer.json."""
+def world_fill(wp, F, lang='en'):
+    """Facts for one world benchmark page, from fertilizer.json. Thai pages get every number in baht per tonne,
+    converted month by month at that month's exchange rate (World Bank publishes US dollars)."""
     import statistics
+    import pricepages as pp
     w = (F.get('world') or {}).get(wp['key'])
     if not w or len(w.get('hist') or []) < 24:
         return None
     h = w['hist']
+    if lang == 'th':
+        h = [(a, round(v * r)) for a, v in h if (r := pp.fx_at(a))]
     d = dict(h)
     last_d, last_v = h[-1]
     y, m = int(last_d[:4]), int(last_d[5:7])
@@ -271,7 +275,7 @@ def world_fill(wp, F):
         r['chg'] = round((r['avg'] / yrows[i + 1]['avg'] - 1) * 100, 1)
     hi = max(h, key=lambda p: p[1]); lo = min(h, key=lambda p: p[1])
     th_f = next((f for f in F.get('formulas', []) if f['npk'] == wp['thai']), None) if wp['thai'] else None
-    return dict(wp=wp, w=w, date=last_d, usd=last_v, m1=round((last_v / m1 - 1) * 100, 1) if m1 else None, y1=w.get('y1'),
+    return dict(wp=wp, w=w, date=last_d, usd=last_v, unit='บาท/ตัน' if lang == 'th' else 'USD/t', usd_raw=w['hist'][-1][1], m1=round((last_v / m1 - 1) * 100, 1) if m1 else None, y1=w.get('y1'),
                 ath=hi, atl=lo, first=h[0][0], months=list(reversed(h[-24:])), years=yrows, thai=th_f,
                 avg10=round(statistics.mean(v for a, v in h if int(a[:4]) > y - 10)))
 

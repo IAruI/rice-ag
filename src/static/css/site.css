@@ -391,3 +391,7 @@ details.adv summary{cursor:pointer;font-weight:600;font-size:.92rem;margin-top:8
 .fs-lo{fill:var(--s3)}.fs-hi{fill:var(--s2)}
 .fert-toc{line-height:1.9}
 @media (max-width:600px){.px-static .fs-m{font-size:17px}}
+/* series whose source has stopped updating (older than STALE_DAYS) */
+.px-row-old th,.px-row-old td{color:var(--muted)}
+.px-old{display:inline-block;font-size:.75rem;color:var(--gold);border:1px solid var(--gold);border-radius:999px;padding:0 6px;margin-left:4px;white-space:nowrap}
+.px-end-old{fill:var(--muted);font-size:12px}

@@ -119,6 +119,11 @@ def fdate(d, lang='en', monthly=False):
     return f'{d.day} {TH_MONTHS[d.month - 1]} {d.year + 543}' if lang == 'th' else d.strftime('%-d %b %Y').lstrip('0')
 
 
+def mshort(d, lang='en'):
+    """Short month-year for an old data point: 'ก.พ. 69' / 'Feb 2026'."""
+    return f'{TH_MONTHS[d.month - 1]} {(d.year + 543) % 100:02d}' if lang == 'th' else d.strftime('%b %Y')
+
+
 def move(v, lang):
     """'up 3.8%' / 'ขึ้น 3.8%'; tiny moves read as unchanged."""
     if v is None:
@@ -278,6 +283,8 @@ def svg_chart(data, ids, baht=False, years=5, label='', lang='en', unit=None):
             lines.append((k, sid, pts))
     if not lines:
         return ''
+    if max(s_['d'][-1] for s_ in (data['series'][sid] for _, sid, _ in lines)) - min(data['series'][sid]['d'][-1] for _, sid, _ in lines) > STALE_DAYS:
+        M['r'] = 150
     lo = min(v for _, _, p in lines for _, v in p); hi = max(v for _, _, p in lines for _, v in p)
     pad = (hi - lo) * 0.08 or 10
     ticks = _nice(max(0, lo - pad), hi + pad)
@@ -299,21 +306,29 @@ def svg_chart(data, ids, baht=False, years=5, label='', lang='en', unit=None):
     unit = unit or (('บาท/ตัน' if lang == 'th' else 'THB/t') if baht else ('USD/ตัน' if lang == 'th' else 'USD/t'))
     o.append(f'<text class="px-tick" x="4" y="22">{unit}</text>')
     for k, sid, pts in lines:
-        d = ''.join(f"{'L' if j else 'M'}{X(t):.1f} {Y(v):.1f}" for j, (t, v) in enumerate(pts))
+        # break the line at holes in the source (3x the usual spacing and at least 75 days) instead of bridging them
+        gaps = sorted(b[0] - a[0] for a, b in zip(pts, pts[1:]))
+        max_gap = max(3 * (gaps[len(gaps) // 2] if gaps else 0), 75)
+        d = ''.join(f"{'L' if j and t - pts[j - 1][0] <= max_gap else 'M'}{X(t):.1f} {Y(v):.1f}" for j, (t, v) in enumerate(pts))
         o.append(f'<path class="px-line" style="stroke:var(--s{k + 1})" d="{d}"/>')
         t, v = pts[-1]
         o.append(f'<circle class="px-dot" r="3.5" cx="{X(t):.1f}" cy="{Y(v):.1f}" style="fill:var(--s{k + 1})"/>')
     # latest price at each line end, nudged apart so labels never overlap
-    ends = sorted(([Y(p[-1][1]), p[-1][1], k] for k, _, p in lines), key=lambda e: e[0])
+    # a line whose data stopped long ago keeps its last price but says when, in grey
+    last = {sid: data['series'][sid]['d'][-1] for _, sid, _ in lines}
+    newest = max(last.values())
+    ends = sorted(([Y(p[-1][1]), p[-1][1], k, last[sid]] for k, sid, p in lines), key=lambda e: e[0])
     for j in range(1, len(ends)):
         ends[j][0] = max(ends[j][0], ends[j - 1][0] + 17)
     over = (ends[-1][0] - (H - M['b'])) if ends else 0
     if over > 0:
         for e in ends:
             e[0] -= over
-    for y, v, k in ends:
-        o.append(f'<text class="px-end" x="{W - M["r"] + 8}" y="{y + 5:.1f}" style="fill:var(--s{k + 1});font-weight:600;font-size:15px">'
-                 f'{kg(v) if v < 100 else num(v)}</text>')
+    for y, v, k, t in ends:
+        old = newest - t > STALE_DAYS
+        lab = (kg(v) if v < 100 else num(v)) + (f" ({mshort(day(t), lang)})" if old else '')
+        o.append(f'<text class="px-end" x="{W - M["r"] + 8}" y="{y + 5:.1f}" style="fill:{"var(--muted)" if old else f"var(--s{k + 1})"};font-weight:600;font-size:{13 if old else 15}px">'
+                 f'{lab}</text>')
     o.append('</svg>')
     legend = ''.join(f'<li><i style="background:var(--s{k + 1})"></i>{(S[sid]["th"] if lang == "th" else S[sid]["en"])}</li>'
                      for k, sid, _ in lines)
@@ -355,9 +370,9 @@ HUBS = [
          name={'en': 'Thailand', 'th': 'ไทย'},
          h1={'en': 'Thai rice prices today', 'th': 'ราคาข้าวไทยวันนี้'},
          title={'en': 'Thai rice price today: white 5% ${p}/t, Hom Mali, jasmine, glutinous | rice.ag',
-                'th': 'ราคาข้าวไทยวันนี้: ข้าวขาว 5% {p} ดอลลาร์/ตัน หอมมะลิ ข้าวหอม ข้าวเหนียว | rice.ag'},
+                'th': 'ราคาข้าวไทยวันนี้: ข้าวขาว 5% {pt} บาท/ตัน หอมมะลิ ข้าวหอม ข้าวเหนียว | rice.ag'},
          desc={'en': 'Thai rice export prices updated weekly: white rice 5% ${p}/t FOB Bangkok ({d}), plus Hom Mali, Pathum jasmine, glutinous, parboiled and broken rice, with history back to 1960. Free CSV.',
-               'th': 'ราคาส่งออกข้าวไทยอัปเดตทุกสัปดาห์: ข้าวขาว 5% {p} ดอลลาร์/ตัน FOB กรุงเทพฯ ({d}) พร้อมข้าวหอมมะลิ ข้าวหอมปทุมธานี ข้าวเหนียว ข้าวนึ่ง และปลายข้าว ข้อมูลย้อนหลังถึงปี 2503 ดาวน์โหลด CSV ฟรี'},
+               'th': 'ราคาส่งออกข้าวไทยอัปเดตทุกสัปดาห์: ข้าวขาว 5% {pt} บาท/ตัน ({p} ดอลลาร์) FOB กรุงเทพฯ ({d}) พร้อมข้าวหอมมะลิ ข้าวหอมปทุมธานี ข้าวเหนียว ข้าวนึ่ง และปลายข้าว ข้อมูลย้อนหลังถึงปี 2503 ดาวน์โหลด CSV ฟรี'},
          body={'en': ["Thailand is one of the world's two or three largest rice exporters, and one of the few that publishes a full set of export quotes every week: the Thai Rice Exporters Association (TREA) posts FOB Bangkok prices each Wednesday, and this page shows them alongside FAO and World Bank history.",
                       "Thai prices tend to sit above Viet Nam, India and Pakistan for the same grade, because of quality, a stronger currency and a smaller exportable surplus. Hom Mali (Thai jasmine from the northeast) is a separate, premium market priced per crop year."],
                'th': ['ไทยเป็นหนึ่งในสองถึงสามประเทศผู้ส่งออกข้าวรายใหญ่ที่สุดของโลก และเป็นหนึ่งในไม่กี่ประเทศที่เผยแพร่ราคาส่งออกครบทุกชนิดทุกสัปดาห์ สมาคมผู้ส่งออกข้าวไทย (TREA) ประกาศราคา FOB กรุงเทพฯ ทุกวันพุธ หน้านี้แสดงราคาดังกล่าวพร้อมข้อมูลย้อนหลังจาก FAO และธนาคารโลก',
@@ -435,9 +450,9 @@ HUBS = [
          name={'en': 'Vietnam', 'th': 'เวียดนาม'},
          h1={'en': 'Vietnam rice prices today', 'th': 'ราคาข้าวเวียดนามวันนี้'},
          title={'en': 'Vietnam rice price today: 5% broken ${p}/t FOB, 25%, jasmine | rice.ag',
-                'th': 'ราคาข้าวเวียดนามวันนี้: ข้าวขาว 5% {p} ดอลลาร์/ตัน FOB 25% และข้าวหอม | rice.ag'},
+                'th': 'ราคาข้าวเวียดนามวันนี้: ข้าวขาว 5% {pt} บาท/ตัน FOB 25% และข้าวหอม | rice.ag'},
          desc={'en': 'Vietnamese rice export prices: white rice 5% broken ${p}/t FOB ({d}), 25% broken and jasmine, with history back to 1997 and comparison with Thai and Indian prices. Free CSV.',
-               'th': 'ราคาส่งออกข้าวเวียดนาม: ข้าวขาว 5% {p} ดอลลาร์/ตัน FOB ({d}) ข้าวขาว 25% และข้าวหอม ข้อมูลย้อนหลังถึงปี 2540 เทียบกับราคาข้าวไทยและอินเดีย ดาวน์โหลด CSV ฟรี'},
+               'th': 'ราคาส่งออกข้าวเวียดนาม: ข้าวขาว 5% {pt} บาท/ตัน ({p} ดอลลาร์) FOB ({d}) ข้าวขาว 25% และข้าวหอม ข้อมูลย้อนหลังถึงปี 2540 เทียบกับราคาข้าวไทยและอินเดีย ดาวน์โหลด CSV ฟรี'},
          body={'en': ["Viet Nam is one of the world's top three rice exporters, shipping mostly from the Mekong Delta, where farmers grow up to three crops a year. The Philippines is by far its largest buyer.",
                       "The 5% broken grade is the usual benchmark and is often the cheapest of the major Asian origins after India. Vietnamese fragrant varieties now compete directly with Thai jasmine."],
                'th': ['เวียดนามเป็นหนึ่งในสามผู้ส่งออกข้าวรายใหญ่ที่สุดของโลก ส่งออกส่วนใหญ่จากสามเหลี่ยมปากแม่น้ำโขง ซึ่งปลูกข้าวได้ถึงปีละสามรอบ ฟิลิปปินส์เป็นผู้ซื้อรายใหญ่ที่สุดอย่างทิ้งห่าง',
@@ -452,9 +467,9 @@ HUBS = [
          name={'en': 'India', 'th': 'อินเดีย'}, india=True,
          h1={'en': 'India rice export prices', 'th': 'ราคาส่งออกข้าวอินเดีย'},
          title={'en': 'India rice export price: 25% broken ${p}/t, 5% white, parboiled, basmati, export policy | rice.ag',
-                'th': 'ราคาส่งออกข้าวอินเดีย: ข้าวขาว 25% {p} ดอลลาร์/ตัน ข้าวขาว 5% ข้าวนึ่ง บาสมาติ และนโยบายส่งออก | rice.ag'},
+                'th': 'ราคาส่งออกข้าวอินเดีย: ข้าวขาว 25% {pt} บาท/ตัน ข้าวขาว 5% ข้าวนึ่ง บาสมาติ และนโยบายส่งออก | rice.ag'},
          desc={'en': "Indian rice export prices: white rice 25% broken ${p}/t FOB ({d}), 5% white, parboiled 5% and Pusa basmati, plus the current status of India's rice export policy. History back to 1995.",
-               'th': 'ราคาส่งออกข้าวอินเดีย: ข้าวขาว 25% {p} ดอลลาร์/ตัน FOB ({d}) ข้าวขาว 5% ข้าวนึ่ง 5% และบาสมาติปูซา พร้อมสถานะนโยบายส่งออกข้าวของอินเดียล่าสุด ข้อมูลย้อนหลังถึงปี 2538'},
+               'th': 'ราคาส่งออกข้าวอินเดีย: ข้าวขาว 25% {pt} บาท/ตัน ({p} ดอลลาร์) FOB ({d}) ข้าวขาว 5% ข้าวนึ่ง 5% และบาสมาติปูซา พร้อมสถานะนโยบายส่งออกข้าวของอินเดียล่าสุด ข้อมูลย้อนหลังถึงปี 2538'},
          body={'en': ["India is the world's largest rice exporter, with roughly 40% of global trade in recent years, so its export policy moves prices everywhere. It restricted broken rice in 2022 and banned non-basmati white rice exports in July 2023, and lifted those curbs in 2024 and 2025.",
                       "The 25% broken quote comes from FAO's monthly series and is the freshest Indian price here. The 5%, parboiled and basmati quotes come from USDA, which publishes them several months late."],
                'th': ['อินเดียเป็นผู้ส่งออกข้าวรายใหญ่ที่สุดของโลก ครองสัดส่วนราว 40% ของการค้าข้าวโลกในช่วงหลายปีที่ผ่านมา นโยบายส่งออกของอินเดียจึงกระทบราคาข้าวทั่วโลก อินเดียจำกัดการส่งออกปลายข้าวในปี 2565 ห้ามส่งออกข้าวขาวที่ไม่ใช่บาสมาติในเดือนกรกฎาคม 2566 และยกเลิกมาตรการเหล่านี้ในปี 2567 และ 2568',
@@ -471,9 +486,9 @@ HUBS = [
          name={'en': 'Pakistan', 'th': 'ปากีสถาน'},
          h1={'en': 'Pakistan rice export prices', 'th': 'ราคาส่งออกข้าวปากีสถาน'},
          title={'en': 'Pakistan rice price: 25% broken ${p}/t FOB, basmati, 5% white, parboiled | rice.ag',
-                'th': 'ราคาข้าวปากีสถาน: ข้าวขาว 25% {p} ดอลลาร์/ตัน FOB บาสมาติ ข้าวขาว 5% ข้าวนึ่ง | rice.ag'},
+                'th': 'ราคาข้าวปากีสถาน: ข้าวขาว 25% {pt} บาท/ตัน FOB บาสมาติ ข้าวขาว 5% ข้าวนึ่ง | rice.ag'},
          desc={'en': 'Pakistani rice export prices: white rice 25% broken ${p}/t FOB ({d}), Super Kernel basmati, 5% white and parboiled, with history back to 1997. Free CSV download.',
-               'th': 'ราคาส่งออกข้าวปากีสถาน: ข้าวขาว 25% {p} ดอลลาร์/ตัน FOB ({d}) ข้าวขาว 5% ข้าวนึ่ง และบาสมาติซูเปอร์เคอร์เนล ข้อมูลย้อนหลังถึงปี 2540 ดาวน์โหลด CSV ฟรี'},
+               'th': 'ราคาส่งออกข้าวปากีสถาน: ข้าวขาว 25% {pt} บาท/ตัน ({p} ดอลลาร์) FOB ({d}) ข้าวขาว 5% ข้าวนึ่ง และบาสมาติซูเปอร์เคอร์เนล ข้อมูลย้อนหลังถึงปี 2540 ดาวน์โหลด CSV ฟรี'},
          body={'en': ["Pakistan is one of the world's largest rice exporters, selling both long-grain non-basmati rice, mostly from Sindh, and basmati, mostly from Punjab. It competes with India for buyers in Africa, the Middle East and Asia.",
                       "The 25% broken and basmati quotes come from FAO's monthly series and are the freshest here; the 5% and parboiled quotes come from USDA and lag by several months."],
                'th': ['ปากีสถานเป็นหนึ่งในผู้ส่งออกข้าวรายใหญ่ของโลก ขายทั้งข้าวเมล็ดยาวที่ไม่ใช่บาสมาติ ซึ่งปลูกมากในแคว้นสินธ์ และข้าวบาสมาติ ซึ่งปลูกมากในแคว้นปัญจาบ แข่งขันกับอินเดียในตลาดแอฟริกา ตะวันออกกลาง และเอเชีย',
@@ -488,9 +503,9 @@ HUBS = [
          name={'en': 'United States', 'th': 'สหรัฐอเมริกา'},
          h1={'en': 'US rice export prices', 'th': 'ราคาส่งออกข้าวสหรัฐอเมริกา'},
          title={'en': 'US rice price: long grain No.2 ${p}/t FOB, vs Asian prices, CBOT rough rice | rice.ag',
-                'th': 'ราคาข้าวสหรัฐฯ: ข้าวเมล็ดยาว No.2 {p} ดอลลาร์/ตัน FOB เทียบราคาเอเชีย | rice.ag'},
+                'th': 'ราคาข้าวสหรัฐฯ: ข้าวเมล็ดยาว No.2 {pt} บาท/ตัน FOB เทียบราคาเอเชีย | rice.ag'},
          desc={'en': 'US long grain No.2, 4% broken export price ${p}/t FOB ({d}) compared with Thai 5%, plus how to convert CBOT rough rice futures to a per-tonne price.',
-               'th': 'ราคาส่งออกข้าวเมล็ดยาวสหรัฐฯ No.2 4% {p} ดอลลาร์/ตัน FOB ({d}) เทียบกับข้าวขาว 5% ของไทย และวิธีแปลงราคาฟิวเจอร์สข้าวเปลือก CBOT เป็นราคาต่อตัน'},
+               'th': 'ราคาส่งออกข้าวเมล็ดยาวสหรัฐฯ No.2 4% {pt} บาท/ตัน ({p} ดอลลาร์) FOB ({d}) เทียบกับข้าวขาว 5% ของไทย และวิธีแปลงราคาฟิวเจอร์สข้าวเปลือก CBOT เป็นราคาต่อตัน'},
          body={'en': ["US long-grain rice comes mostly from Arkansas and the Mississippi Delta; California grows medium-grain. US export prices usually sit well above Asian origins, and the main buyers are in the Americas, especially Mexico, Central America and Haiti.",
                       "Chicago's CBOT rough rice futures are for unmilled long-grain paddy in dollars per hundredweight. We can't republish them, but the homepage has a converter that turns a CBOT quote into dollars per tonne."],
                'th': ['ข้าวเมล็ดยาวของสหรัฐฯ ปลูกมากในรัฐอาร์คันซอและลุ่มแม่น้ำมิสซิสซิปปี ส่วนแคลิฟอร์เนียปลูกข้าวเมล็ดกลาง ราคาส่งออกข้าวสหรัฐฯ มักสูงกว่าข้าวเอเชียมาก ผู้ซื้อหลักอยู่ในทวีปอเมริกา โดยเฉพาะเม็กซิโก อเมริกากลาง และเฮติ',
@@ -507,9 +522,9 @@ HUBS = [
          name={'en': 'White rice 5%', 'th': 'ข้าวขาว 5%'},
          h1={'en': 'White rice 5% broken: export prices by country', 'th': 'ราคาข้าวขาว 5% ตามประเทศผู้ส่งออก'},
          title={'en': 'White rice 5% broken price today: Thailand ${p}/t, Vietnam, India, Pakistan | rice.ag',
-                'th': 'ราคาข้าวขาว 5% วันนี้: ไทย {p} ดอลลาร์/ตัน เวียดนาม อินเดีย ปากีสถาน | rice.ag'},
+                'th': 'ราคาข้าวขาว 5% วันนี้: ไทย {pt} บาท/ตัน เวียดนาม อินเดีย ปากีสถาน | rice.ag'},
          desc={'en': 'The world benchmark rice grade compared across origins: Thai 5% ${p}/t FOB ({d}), Vietnam, India, Pakistan, Uruguay and US long grain, with 1-month and 1-year changes.',
-               'th': 'ข้าวเกรดอ้างอิงของโลกเทียบตามประเทศ: ไทย 5% {p} ดอลลาร์/ตัน FOB ({d}) เวียดนาม อินเดีย ปากีสถาน อุรุกวัย และข้าวเมล็ดยาวสหรัฐฯ พร้อมการเปลี่ยนแปลงรอบ 1 เดือนและ 1 ปี'},
+               'th': 'ข้าวเกรดอ้างอิงของโลกเทียบตามประเทศ: ไทย 5% {pt} บาท/ตัน ({p} ดอลลาร์) FOB ({d}) เวียดนาม อินเดีย ปากีสถาน อุรุกวัย และข้าวเมล็ดยาวสหรัฐฯ พร้อมการเปลี่ยนแปลงรอบ 1 เดือนและ 1 ปี'},
          body={'en': ["Long-grain white rice with up to 5% broken kernels is the most traded grade in the world, and the one analysts quote when they talk about 'the rice price'. Thai 5% is the oldest benchmark, with World Bank data back to 1960.",
                       "The spread between origins matters as much as the level: when Indian or Vietnamese rice is much cheaper than Thai, price-sensitive buyers switch."],
                'th': ['ข้าวขาวเมล็ดยาวที่มีข้าวหักไม่เกิน 5% เป็นเกรดที่ซื้อขายมากที่สุดในโลก และเป็นเกรดที่นักวิเคราะห์ใช้เมื่อพูดถึง "ราคาข้าว" ข้าวขาว 5% ของไทยเป็นราคาอ้างอิงที่เก่าแก่ที่สุด มีข้อมูลธนาคารโลกย้อนหลังถึงปี 2503',
@@ -527,9 +542,9 @@ HUBS = [
          name={'en': 'Jasmine & Hom Mali', 'th': 'ข้าวหอมมะลิและข้าวหอม'},
          h1={'en': 'Jasmine rice prices: Thai Hom Mali and fragrant rice', 'th': 'ราคาข้าวหอมมะลิและข้าวหอม'},
          title={'en': 'Jasmine rice price per ton today: Thai Hom Mali ${p}/t, Pathum, Vietnam jasmine | rice.ag',
-                'th': 'ราคาข้าวหอมมะลิวันนี้: ส่งออก {p} ดอลลาร์/ตัน ข้าวหอมปทุมธานี ข้าวเปลือกหอมมะลิ | rice.ag'},
+                'th': 'ราคาข้าวหอมมะลิวันนี้: ส่งออก {pt} บาท/ตัน ข้าวหอมปทุมธานี ข้าวเปลือกหอมมะลิ | rice.ag'},
          desc={'en': 'Thai Hom Mali export price ${p}/t FOB ({d}), Pathum Thani fragrant, Vietnamese jasmine, plus Hom Mali paddy and Bangkok wholesale prices in baht.',
-               'th': 'ราคาส่งออกข้าวหอมมะลิไทย {p} ดอลลาร์/ตัน FOB ({d}) ข้าวหอมปทุมธานี ข้าวหอมเวียดนาม พร้อมราคาข้าวเปลือกหอมมะลิและราคาขายส่ง กทม. เป็นบาท'},
+               'th': 'ราคาส่งออกข้าวหอมมะลิไทย {pt} บาท/ตัน ({p} ดอลลาร์) FOB ({d}) ข้าวหอมปทุมธานี ข้าวหอมเวียดนาม พร้อมราคาข้าวเปลือกหอมมะลิและราคาขายส่ง กทม. เป็นบาท'},
          body={'en': ["Thai Hom Mali (Khao Dawk Mali 105 and RD15) is grown mainly in the northeast, once a year in the wet season, because the varieties flower by day length. That single crop, and its aroma, keep it at more than twice the price of ordinary white rice.",
                       "Pathum Thani fragrant rice can be grown year-round and is cheaper; Vietnamese fragrant varieties compete with both. The US, China, Hong Kong and West Africa are major buyers of Thai jasmine."],
                'th': ['ข้าวหอมมะลิไทย (ขาวดอกมะลิ 105 และ กข15) ปลูกมากในภาคอีสาน ปีละครั้งในฤดูนาปี เพราะเป็นพันธุ์ไวต่อช่วงแสง ผลผลิตเพียงรอบเดียวต่อปีและความหอมทำให้ราคาสูงกว่าข้าวขาวทั่วไปมากกว่าสองเท่า',
@@ -544,9 +559,9 @@ HUBS = [
          name={'en': 'Basmati', 'th': 'บาสมาติ'},
          h1={'en': 'Basmati rice export prices', 'th': 'ราคาส่งออกข้าวบาสมาติ'},
          title={'en': 'Basmati rice price per ton: Pakistan Super Kernel ${p}/t, India Pusa basmati | rice.ag',
-                'th': 'ราคาข้าวบาสมาติต่อตัน: ปากีสถาน {p} ดอลลาร์/ตัน และอินเดีย | rice.ag'},
+                'th': 'ราคาข้าวบาสมาติต่อตัน: ปากีสถาน {pt} บาท/ตัน และอินเดีย | rice.ag'},
          desc={'en': 'Basmati export prices: Pakistan Super Kernel ${p}/t FOB ({d}) and India Pusa basmati, compared with Thai Hom Mali, with history back to 2000.',
-               'th': 'ราคาส่งออกข้าวบาสมาติ: ปากีสถานซูเปอร์เคอร์เนล {p} ดอลลาร์/ตัน FOB ({d}) และอินเดียปูซา เทียบกับข้าวหอมมะลิไทย ข้อมูลย้อนหลังถึงปี 2543'},
+               'th': 'ราคาส่งออกข้าวบาสมาติ: ปากีสถานซูเปอร์เคอร์เนล {pt} บาท/ตัน ({p} ดอลลาร์) FOB ({d}) และอินเดียปูซา เทียบกับข้าวหอมมะลิไทย ข้อมูลย้อนหลังถึงปี 2543'},
          body={'en': ["Basmati is an extra-long, aromatic rice grown only in the Indo-Gangetic plains of India and Pakistan. It is usually aged before sale and sold mainly to the Gulf, Iran, the UK, the EU and the US.",
                       "India's line here is USDA's Pusa basmati quote, which is published late; Pakistan's comes from FAO monthly data."],
                'th': ['บาสมาติเป็นข้าวเมล็ดยาวพิเศษที่มีกลิ่นหอม ปลูกได้เฉพาะที่ราบลุ่มแม่น้ำสินธุ-คงคาในอินเดียและปากีสถาน มักบ่มให้เก่าก่อนขาย และขายไปยังกลุ่มประเทศอ่าวอาหรับ อิหร่าน สหราชอาณาจักร สหภาพยุโรป และสหรัฐฯ เป็นหลัก',
@@ -561,9 +576,9 @@ HUBS = [
          name={'en': 'Parboiled', 'th': 'ข้าวนึ่ง'},
          h1={'en': 'Parboiled rice export prices', 'th': 'ราคาส่งออกข้าวนึ่ง'},
          title={'en': 'Parboiled rice price per ton: Thai ${p}/t, India, Pakistan | rice.ag',
-                'th': 'ราคาข้าวนึ่งต่อตัน: ไทย {p} ดอลลาร์/ตัน อินเดีย ปากีสถาน | rice.ag'},
+                'th': 'ราคาข้าวนึ่งต่อตัน: ไทย {pt} บาท/ตัน อินเดีย ปากีสถาน | rice.ag'},
          desc={'en': 'Parboiled rice export prices: Thai parboiled 100% ${p}/t FOB ({d}), India and Pakistan parboiled 5%, with 1-month and 1-year changes and history.',
-               'th': 'ราคาส่งออกข้าวนึ่ง: ข้าวนึ่งไทย 100% {p} ดอลลาร์/ตัน FOB ({d}) ข้าวนึ่ง 5% ของอินเดียและปากีสถาน พร้อมการเปลี่ยนแปลงรอบเดือนและรอบปี'},
+               'th': 'ราคาส่งออกข้าวนึ่ง: ข้าวนึ่งไทย 100% {pt} บาท/ตัน ({p} ดอลลาร์) FOB ({d}) ข้าวนึ่ง 5% ของอินเดียและปากีสถาน พร้อมการเปลี่ยนแปลงรอบเดือนและรอบปี'},
          body={'en': ["Parboiled rice is soaked and steamed in the husk before milling, which makes it firmer, more nutritious and less likely to break. The biggest markets are West Africa, South Africa, the Middle East and Bangladesh.",
                       "India dominates the trade; it put a 20% duty on parboiled exports in 2023, which lifted Thai and Pakistani parboiled prices until it was removed in 2024."],
                'th': ['ข้าวนึ่งคือข้าวเปลือกที่แช่น้ำและนึ่งก่อนสี ทำให้เมล็ดแข็งขึ้น มีคุณค่าทางอาหารมากขึ้น และหักน้อยลง ตลาดใหญ่ที่สุดคือแอฟริกาตะวันตก แอฟริกาใต้ ตะวันออกกลาง และบังกลาเทศ',
@@ -579,9 +594,9 @@ HUBS = [
          name={'en': 'Broken rice', 'th': 'ปลายข้าว'},
          h1={'en': 'Broken rice prices: A1 Super and 25% grades', 'th': 'ราคาปลายข้าว: เอ1 ซุปเปอร์ และข้าวขาว 25%'},
          title={'en': 'Broken rice price per ton: Thai A1 Super ${p}/t, Hom Mali brokens, 25% grades | rice.ag',
-                'th': 'ราคาปลายข้าวต่อตัน: เอ1 ซุปเปอร์ {p} ดอลลาร์/ตัน ปลายข้าวหอมมะลิ ข้าวขาว 25% | rice.ag'},
+                'th': 'ราคาปลายข้าวต่อตัน: เอ1 ซุปเปอร์ {pt} บาท/ตัน ปลายข้าวหอมมะลิ ข้าวขาว 25% | rice.ag'},
          desc={'en': 'Broken rice export prices: Thai A1 Super 100% brokens ${p}/t FOB ({d}), Hom Mali brokens, and 25% broken white rice from Thailand, Vietnam, India and Pakistan.',
-               'th': 'ราคาส่งออกปลายข้าว: ปลายข้าวเอ1 ซุปเปอร์ {p} ดอลลาร์/ตัน FOB ({d}) ปลายข้าวหอมมะลิ และข้าวขาว 25% จากไทย เวียดนาม อินเดีย และปากีสถาน'},
+               'th': 'ราคาส่งออกปลายข้าว: ปลายข้าวเอ1 ซุปเปอร์ {pt} บาท/ตัน ({p} ดอลลาร์) FOB ({d}) ปลายข้าวหอมมะลิ และข้าวขาว 25% จากไทย เวียดนาม อินเดีย และปากีสถาน'},
          body={'en': ["Broken rice is the kernels that break during milling. A1 Super is the standard 100% broken export grade, sold for food in West Africa and for rice flour, noodles, brewing and animal feed elsewhere.",
                       "Grades like white rice 25% are whole rice with a high share of brokens, priced between 5% rice and pure brokens. Read how brokens are classified in our broken rice grading guide."],
                'th': ['ปลายข้าวคือเมล็ดที่หักระหว่างการสี เอ1 ซุปเปอร์เป็นเกรดปลายข้าว 100% มาตรฐานสำหรับส่งออก ใช้เป็นอาหารในแอฟริกาตะวันตก และใช้ทำแป้งข้าว เส้นก๋วยเตี๋ยว เบียร์ และอาหารสัตว์ในตลาดอื่น',
@@ -596,9 +611,9 @@ HUBS = [
          name={'en': 'Glutinous (sticky)', 'th': 'ข้าวเหนียว'},
          h1={'en': 'Glutinous (sticky) rice prices', 'th': 'ราคาข้าวเหนียว'},
          title={'en': 'Sticky rice price per ton: Thai glutinous 10% ${p}/t FOB, paddy & wholesale | rice.ag',
-                'th': 'ราคาข้าวเหนียววันนี้: ส่งออก {p} ดอลลาร์/ตัน ข้าวเหนียว กข.6 และข้าวเปลือกเหนียว | rice.ag'},
+                'th': 'ราคาข้าวเหนียววันนี้: ข้าวสารเหนียว กข6 กก.ละ {kg_dit_glu} ข้าวเปลือกเหนียว กก.ละ {kg_dit_paddy_glu} บาท | rice.ag'},
          desc={'en': 'Thai glutinous (sticky) rice prices: export 10% ${p}/t FOB ({d}), RD6 Bangkok wholesale and long-grain glutinous paddy in baht, with history.',
-               'th': 'ราคาข้าวเหนียวไทย: ส่งออกข้าวเหนียว 10% {p} ดอลลาร์/ตัน FOB ({d}) ข้าวสารเหนียว กข.6 ขายส่ง กทม. และข้าวเปลือกเหนียวเมล็ดยาว เป็นบาท พร้อมข้อมูลย้อนหลัง'},
+               'th': 'ราคาข้าวเหนียวไทย: ส่งออกข้าวเหนียว 10% {pt} บาท/ตัน ({p} ดอลลาร์) FOB ({d}) ข้าวสารเหนียว กข.6 ขายส่ง กทม. และข้าวเปลือกเหนียวเมล็ดยาว เป็นบาท พร้อมข้อมูลย้อนหลัง'},
          body={'en': ["Glutinous or sticky rice is the everyday staple of northern and northeastern Thailand and Laos, and is used across Asia for desserts and snacks. Thailand is the main exporter.",
                       "Much of the crop is eaten by the farm families who grow it, so a poor season in the northeast tightens the marketable surplus quickly."],
                'th': ['ข้าวเหนียวเป็นอาหารหลักประจำวันของภาคเหนือและภาคอีสานของไทยและลาว และใช้ทำขนมและของว่างทั่วเอเชีย ไทยเป็นผู้ส่งออกหลัก',

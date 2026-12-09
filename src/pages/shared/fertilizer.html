@@ -164,10 +164,11 @@
       <div class="table-scroll" tabindex="0" role="region" aria-label="{{ 'ค่าเฉลี่ยรายปี' if th else 'Yearly averages' }}"><table class="px-table">
         <thead><tr><th scope="col">{{ 'ปี' if th else 'Year' }}</th><th scope="col" class="num">{{ 'ยูเรีย' if th else 'Urea' }}</th><th scope="col" class="num">{{ 'เทียบปีก่อน' if th else 'vs prior year' }}</th><th scope="col" class="num">DAP</th><th scope="col" class="num">{{ 'โพแทส' if th else 'Potash' }}</th></tr></thead>
         <tbody>{% for r in F.years %}<tr><th scope="row">{{ r.year + 543 if th else r.year }}{% if r.months < 12 %} <small>({{ r.months }} {{ 'เดือน' if th else 'mo' }})</small>{% endif %}</th>
-          <td class="num">{{ r.urea | pxnum if r.urea else '' }}</td><td class="num">{{ r.urea_chg | pxpct if r.urea_chg is not none else '' }}</td>
-          <td class="num">{{ r.dap | pxnum if r.dap else '' }}</td><td class="num">{{ r.kcl | pxnum if r.kcl else '' }}</td></tr>{% endfor %}</tbody>
+          {% set sfx = '_thb' if th else '' %}
+          <td class="num">{{ r['urea' ~ sfx] | pxnum if r['urea' ~ sfx] else '' }}</td><td class="num">{{ r.urea_chg | pxpct if r.urea_chg is not none else '' }}</td>
+          <td class="num">{{ r['dap' ~ sfx] | pxnum if r['dap' ~ sfx] else '' }}</td><td class="num">{{ r['kcl' ~ sfx] | pxnum if r['kcl' ~ sfx] else '' }}</td></tr>{% endfor %}</tbody>
       </table></div>
-      <p class="fine">{{ 'ดอลลาร์สหรัฐต่อตัน' if th else 'US dollars per tonne' }}</p>
+      <p class="fine">{{ 'บาทต่อตัน (ธนาคารโลกประกาศเป็นดอลลาร์ แปลงด้วยอัตราแลกเปลี่ยนของแต่ละเดือน) การเปลี่ยนแปลงเทียบปีก่อนคิดจากราคาดอลลาร์' if th else 'US dollars per tonne' }}</p>
       {% endif %}
       <div class="px-upd"><b>{{ 'ราคาฟิวเจอร์สยูเรียรายวัน' if th else 'Daily urea futures' }}</b>
         <p class="fine">{{ 'ธนาคารโลกเผยแพร่รายเดือน ดูราคารายวันได้จากสัญญาฟิวเจอร์สยูเรียของ CME (ข้อมูลมีลิขสิทธิ์ เราจึงลิงก์ไปแทนการแสดงบนหน้านี้)' if th else 'The World Bank publishes monthly. For daily moves, follow CME urea futures; that data is licensed, so we link to it rather than show it here.' }}

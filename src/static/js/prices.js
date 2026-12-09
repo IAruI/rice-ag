@@ -8,7 +8,7 @@
     usd: 'USD/ตัน', thb: 'บาท/ตัน', date: 'วันที่', m1: '1 เดือน', y1: '1 ปี', src: 'แหล่งข้อมูล', milled: 'ข้าวสาร', paddy: 'ข้าวเปลือก',
     loadfail: 'โหลดข้อมูลราคาไม่สำเร็จ ลองรีเฟรชหน้าอีกครั้ง', nodata: 'ยังไม่มีข้อมูล ระบบจะดึงข้อมูลชุดแรกในรอบถัดไป',
     updated: 'อัปเดตข้อมูล', ok: 'ดึงข้อมูลสำเร็จล่าสุด', failed: 'ดึงข้อมูลครั้งล่าสุดไม่สำเร็จ', never: 'ยังไม่เคยดึงสำเร็จ',
-    show: 'แสดง/ซ่อน', chartLabel: 'กราฟราคา', noVisible: 'เลือกอย่างน้อยหนึ่งรายการจากด้านบน', stale: 'ข้อมูลอาจไม่เป็นปัจจุบัน',
+    show: 'แสดง/ซ่อน', chartLabel: 'กราฟราคา', noVisible: 'เลือกอย่างน้อยหนึ่งรายการจากด้านบน', stale: 'ข้อมูลอาจไม่เป็นปัจจุบัน', oldrow: 'ข้อมูลเก่า แหล่งข้อมูลยังไม่อัปเดต',
     perWeek: 'รายสัปดาห์', perMonth: 'รายเดือน', perDay: 'รายวัน',
     upd: 'การอัปเดตข้อมูล', latestv: 'ล่าสุด', histonly: 'ใช้เป็นข้อมูลย้อนหลังถึง', checks: 'rice.ag ตรวจทุกแหล่งข้อมูลทุกวันเวลา 17:37 น. (เวลาไทย)', lastcheck: 'ตรวจล่าสุด', fxnote: 'แปลงสกุลเงินด้วยอัตรา ECB ของแต่ละวัน'
   } : {
@@ -16,10 +16,11 @@
     usd: 'USD/t', thb: 'THB/t', date: 'Date', m1: '1 mo', y1: '1 yr', src: 'Source', milled: 'milled', paddy: 'paddy',
     loadfail: 'Could not load price data. Try refreshing the page.', nodata: 'No data yet. The first daily pull will fill this in.',
     updated: 'Data updated', ok: 'Last successful pull', failed: 'Last pull failed', never: 'never pulled successfully',
-    show: 'Show or hide', chartLabel: 'Price chart', noVisible: 'Pick at least one series above.', stale: 'may be out of date',
+    show: 'Show or hide', chartLabel: 'Price chart', noVisible: 'Pick at least one series above.', stale: 'may be out of date', oldrow: 'old: source has not updated',
     perWeek: 'weekly', perMonth: 'monthly', perDay: 'daily',
     upd: 'Updates', latestv: 'latest', histonly: 'used for older history, up to', checks: 'rice.ag checks every source daily at 17:37 Bangkok time', lastcheck: 'last checked', fxnote: 'baht converted at each day\'s ECB rate'
   };
+  var STALE_DAYS = 120;  // same as pricepages.STALE_DAYS
   var DAY = 864e5;
   var SRCNAME = { trea: 'TREA', fao: 'FAO', wb: 'World Bank', usda: 'USDA', dit: TH ? 'กรมการค้าภายใน' : 'DIT', fx: 'ECB' };
   var DEFAULT_ON = { origins: ['th_5', 'vn_5', 'in_5', 'us_lg', 'pk_5', 'uy_5'], more: ['in_25', 'vn_25', 'pk_25', 'th_15'], thai: ['th_5', 'th_jas', 'th_glu', 'th_hm'], domestic: ['dit_paddy', 'dit_paddy_hm', 'dit_paddy_glu', 'dit_w5'] };
@@ -89,7 +90,9 @@
     var W = Math.max(300, box.clientWidth || host.clientWidth || 600), narrow = W < 560;
     // every chart gets end-of-line price labels; phones and busy charts show the price only, to save width
     var fullEnds = vis.length <= 4 && !narrow;
-    var H = narrow ? 280 : 340, M = { l: 52, r: fullEnds ? 200 : (narrow ? 62 : 76), t: 28, b: 28 };
+    var lasts = vis.map(function (id) { return S[id].d[S[id].d.length - 1]; });
+    var anyOld = Math.max.apply(null, lasts) - Math.min.apply(null, lasts) > STALE_DAYS;
+    var H = narrow ? 280 : 340, M = { l: 52, r: fullEnds ? (anyOld ? 260 : 200) : (anyOld ? (narrow ? 112 : 130) : (narrow ? 62 : 76)), t: 28, b: 28 };
     var tMax = 0; vis.forEach(function (id) { var d = S[id].d; tMax = Math.max(tMax, d[d.length - 1] * DAY); });
     var tMin = state.years ? tMax - state.years * 365.25 * DAY : Infinity;
     if (!state.years) vis.forEach(function (id) { tMin = Math.min(tMin, S[id].d[0] * DAY); });
@@ -122,7 +125,11 @@
     g.appendChild(svg('line', { x1: M.l, x2: W - M.r, y1: H - M.b, y2: H - M.b, class: 'px-axis' }));
     var ylab = svg('text', { x: 4, y: 12, class: 'px-tick' }); ylab.textContent = baht ? T.thb : T.usd; g.appendChild(ylab);
     lines.forEach(function (l) {
-      var dstr = l.pts.map(function (p, i) { return (i ? 'L' : 'M') + X(p[0]).toFixed(1) + ' ' + Y(p[1]).toFixed(1); }).join('');
+      // break the line where the source has a hole (no data for 3x the usual spacing, and at least 75 days)
+      // instead of drawing a straight line across months with no prices
+      var gaps = l.pts.slice(1).map(function (p, i) { return p[0] - l.pts[i][0]; }).sort(function (a, b) { return a - b; });
+      var maxGap = Math.max(3 * (gaps[gaps.length >> 1] || 0), 75 * DAY);
+      var dstr = l.pts.map(function (p, i) { return (i && p[0] - l.pts[i - 1][0] <= maxGap ? 'L' : 'M') + X(p[0]).toFixed(1) + ' ' + Y(p[1]).toFixed(1); }).join('');
       g.appendChild(svg('path', { d: dstr, class: 'px-line', style: 'stroke:' + l.c }));
     });
     {  // direct labels at line ends, nudged apart so they never overlap and kept inside the plot height
@@ -131,11 +138,14 @@
       for (var i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < gap) ends[i].y = ends[i - 1].y + gap;
       var over = ends.length ? ends[ends.length - 1].y - (H - M.b) : 0;
       if (over > 0) for (var j = ends.length - 1; j >= 0; j--) { ends[j].y -= over; if (j && ends[j].y - ends[j - 1].y >= gap) break; }
+      var newest = Math.max.apply(null, lines.map(function (l) { return l.s.d[l.s.d.length - 1]; }));
       ends.forEach(function (e) {
+        // a line whose source stopped long ago: grey label with the month of its last price
+        var lastD = e.l.s.d[e.l.s.d.length - 1], old = newest - lastD > STALE_DAYS;
         g.appendChild(svg('circle', { cx: e.x, cy: Y(e.v), r: 4, class: 'px-dot', style: 'fill:' + e.l.c }));
-        var tx = svg('text', { x: W - M.r + 8, y: e.y + 4, class: 'px-end', style: fullEnds ? '' : 'fill:' + e.l.c + ';font-weight:600' });
+        var tx = svg('text', { x: W - M.r + 8, y: e.y + 4, class: 'px-end' + (old ? ' px-end-old' : ''), style: old ? '' : (fullEnds ? '' : 'fill:' + e.l.c + ';font-weight:600') });
         var nm = name(e.l.s);
-        tx.textContent = nf0.format(e.v) + (fullEnds ? '  ' + (nm.length > 24 ? nm.slice(0, 23) + '…' : nm) : '');
+        tx.textContent = nf0.format(e.v) + (old ? ' (' + fdate(lastD * DAY, { month: 'short', year: '2-digit', timeZone: 'UTC' }) + ')' : '') + (fullEnds ? '  ' + (nm.length > 24 ? nm.slice(0, 23) + '…' : nm) : '');
         g.appendChild(tx);
       });
     }
@@ -236,12 +246,15 @@
       var body = el('tbody'), hr = el('tr', 'px-grp'), hc = el('th', null, TH ? gr.th : gr.en); hc.colSpan = 8; hc.scope = 'colgroup'; hr.appendChild(hc); body.appendChild(hr);
       gr.series.concat(gr.table_extra || []).forEach(function (id) {
         var s = S[id]; if (!s || seen[id]) return; seen[id] = 1;
-        var n = s.d.length - 1, tr = el('tr');
+        var n = s.d.length - 1, tr = el('tr'), old = Date.now() / DAY - s.d[n] > STALE_DAYS;
+        if (old) tr.className = 'px-row-old';
         var nm = el('th', null, name(s)); nm.scope = 'row'; tr.appendChild(nm);
         tr.appendChild(el('td', null, (s.basis === 'paddy' ? T.paddy : T.milled) + ' · ' + (TH ? s.market.th : s.market.en)));
         var usdC = el('td', 'num', nf0.format(s.v[n])), thbC = el('td', 'num', s.thb && s.thb[n] ? nf0.format(s.thb[n]) : '');
         tr.appendChild(TH ? thbC : usdC); tr.appendChild(TH ? usdC : thbC);
-        tr.appendChild(el('td', null, fdate(s.d[n] * DAY) + ' · ' + freqOf(s)));
+        var dc = el('td', null, fdate(s.d[n] * DAY) + ' · ' + freqOf(s));
+        if (old) { dc.appendChild(document.createTextNode(' ')); dc.appendChild(el('span', 'px-old', T.oldrow)); }
+        tr.appendChild(dc);
         [30, 365].forEach(function (d) { var c = change(s, d); tr.appendChild(el('td', 'num', c == null ? '–' : pf.format(c) + '%')); });
         tr.appendChild(el('td', null, s.src.map(function (k) { return SRCNAME[k] || k; }).join(', ')));
         body.appendChild(tr);

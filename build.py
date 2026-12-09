@@ -111,9 +111,12 @@ def load_fert():
     for k in ('urea', 'dap', 'kcl'):
         for d, v in (F.get('world', {}).get(k, {}).get('hist') or []):
             years.setdefault(int(d[:4]), {}).setdefault(k, []).append(v)
+            fx = pp.fx_at(d)   # Thai pages show baht: each month at that month's rate
+            if fx:
+                years[int(d[:4])].setdefault(k + '_thb', []).append(v * fx)
     rows = []
     for y in sorted(years, reverse=True)[:12]:
-        r = {'year': y, 'months': max(len(v) for v in years[y].values()), 'urea_chg': None}
+        r = {'year': y, 'months': max(len(v) for k, v in years[y].items() if not k.endswith('_thb')), 'urea_chg': None}
         for k, v in years[y].items():
             r[k] = round(sum(v) / len(v))
         rows.append(r)
@@ -263,15 +266,16 @@ if FERT.get('formulas'):
     AFFORD = fp.affordability(FERT, PRICES)
     WORLDS = []
     for _wp in fp.WORLD_PAGES:
-        _wf = fp.world_fill(_wp, FERT)
+        _wfl = {l: fp.world_fill(_wp, FERT, l) for l in ('en', 'th')}
+        _wf = _wfl['en']
         if not _wf:
             continue
         WORLDS.append(_wp)
-        PAGES.append(dict(key='fworld', wf=_wf, path=f"/fertilizer/world/{_wp['slug']}/", src='shared/fert_world.html', section='fertilizer',
+        PAGES.append(dict(key='fworld', wf=_wfl, path=f"/fertilizer/world/{_wp['slug']}/", src='shared/fert_world.html', section='fertilizer',
             title={'en': f"{_wp['title_en']} today: ${_wf['usd']:,.0f}/t ({datetime.date.fromisoformat(_wf['date']).strftime('%b %Y')}), chart since {_wf['first'][:4]} | rice.ag",
-                   'th': f"{_wp['title_th']} วันนี้ {_wf['usd']:,.0f} ดอลลาร์/ตัน กราฟย้อนหลังตั้งแต่ปี {int(_wf['first'][:4]) + 543} | rice.ag"},
+                   'th': f"{_wp['title_th']} วันนี้ {_wfl['th']['usd']:,.0f} บาท/ตัน กราฟย้อนหลังตั้งแต่ปี {int(_wf['first'][:4]) + 543} | rice.ag"},
             desc={'en': f"{_wp['en']} world price: ${_wf['usd']:,.0f} per tonne in {datetime.date.fromisoformat(_wf['date']).strftime('%B %Y')}, monthly and yearly history since {_wf['first'][:4]} from the World Bank, record high, 10-year average, free CSV.",
-                  'th': f"ราคา{_wp['th']}ตลาดโลก {_wf['usd']:,.0f} ดอลลาร์ต่อตัน ข้อมูลรายเดือนและรายปีจากธนาคารโลกตั้งแต่ปี {int(_wf['first'][:4]) + 543} สูงสุดเป็นประวัติการณ์ ค่าเฉลี่ย 10 ปี ดาวน์โหลด CSV ฟรี"}))
+                  'th': f"ราคา{_wp['th']}ตลาดโลก {_wfl['th']['usd']:,.0f} บาทต่อตัน ({_wf['usd']:,.0f} ดอลลาร์) ข้อมูลรายเดือนและรายปีจากธนาคารโลกตั้งแต่ปี {int(_wf['first'][:4]) + 543} สูงสุดเป็นประวัติการณ์ ค่าเฉลี่ย 10 ปี ดาวน์โหลด CSV ฟรี"}))
 else:
     FPAGES, BLENDT, RICE, BRANDS, AFFORD, WORLDS = [], {}, {}, [], None, []
 
@@ -328,9 +332,14 @@ def _home_numbers():
     w, glu, hm = (pp.stats(PRICES, k) for k in ('dit_paddy', 'dit_paddy_glu', 'dit_paddy_hm'))
     if w and w['thb']:
         d = pp.fdate(w['date'], 'th')
-        # Dec 2026 test (2-3 weeks, compare CTR in Search Console): no price and no date in the title,
-        # so it never looks stale and shows every paddy type; prices stay in the description
-        home['title']['th'] = "ราคาข้าวเปลือกวันนี้ หอมมะลิ เจ้า เหนียว ปทุมธานี (อัปเดตทุกวัน) + คำนวณหักความชื้น | rice.ag"
+        # Prices in the title, no date: the paddy page with prices in its title got ~6x the clicks of
+        # the no-price homepage title (Search Console, 9 Dec 2026)
+        # distinct from the white-paddy page title ("…กิโลละกี่บาท…"), which must stay unique
+        pt = pp.stats(PRICES, 'dit_paddy_pathum')
+        home['title']['th'] = (f"ราคาข้าวเปลือกวันนี้ทุกชนิด: เจ้า {pp.kg(w['thb'])}"
+                               + (f" หอมมะลิ {pp.kg(hm['thb'])}" if hm and hm['thb'] else '')
+                               + (f" เหนียว {pp.kg(glu['thb'])}" if glu and glu['thb'] else '')
+                               + (f" ปทุมธานี {pp.kg(pt['thb'])}" if pt and pt['thb'] else '') + " บาท/กก. | rice.ag")
         # Google shows ~120-150 Thai characters: lead with today's per-kilo prices, then what else is on the page
         home['desc']['th'] = (f"ราคาข้าวเปลือกวันนี้ ข้าวเปลือกเจ้า กิโลละ {pp.kg(w['thb'])} บาท (ตันละ {pp.num(w['thb'])})"
                               + (f" ข้าวเปลือกเหนียว {pp.kg(glu['thb'])}" if glu and glu['thb'] else '')
@@ -376,8 +385,8 @@ def og_spec(p, lang):
         return ((f"ราคาปุ๋ยตรา{b['th']}" if th else f"{b['en']} fertilizer prices"), f"{pp.num(b['low'])}–{pp.num(b['high'])}", ('บาท/กระสอบ' if th else 'baht a bag'),
                 (f"{b['nf']} สูตร · ราคาหน้าร้าน" if th else f"{b['nf']} formulas · shop prices"), TAGF)
     if k == 'fworld':
-        w = p['wf']
-        return (w['wp']['title_th'] if th else w['wp']['title_en'], f"${pp.num(w['usd'])}", ('ต่อตัน' if th else 'per tonne'),
+        w = p['wf'][lang]
+        return (w['wp']['title_th'] if th else w['wp']['title_en'], (pp.num(w['usd']) if th else f"${pp.num(w['usd'])}"), ('บาท/ตัน' if th else 'per tonne'),
                 (f"ธนาคารโลก · {pp.fdate(datetime.date.fromisoformat(w['date']), 'th', True)} · ย้อนหลังถึงปี {int(w['first'][:4]) + 543}" if th else
                  f"World Bank · {datetime.date.fromisoformat(w['date']).strftime('%B %Y')} · history since {w['first'][:4]}"), TAGF)
     if k == 'fprov':
@@ -436,7 +445,7 @@ def jsonld(p, lang, url):
             {"@type": "ListItem", "position": 1, "name": 'ราคาข้าว' if lang == 'th' else 'Rice prices', "item": BASE_URL + url_for('/', lang)},
             {"@type": "ListItem", "position": 2, "name": h['name'][lang], "item": BASE_URL + url}]})
     elif p['key'] == 'fworld':
-        _w = p['wf']
+        _w = p['wf']['en']
         graph.append({"@type": "Dataset", "name": p['title'][lang].split(' | ')[0], "url": BASE_URL + url, "description": p['desc'][lang],
                       "inLanguage": lang, "isAccessibleForFree": True, "creator": {"@id": ORG["@id"]},
                       "temporalCoverage": f"{_w['first'][:7]}/{_w['date'][:7]}", "variableMeasured": f"{_w['wp']['en']} price, USD per tonne",
@@ -473,7 +482,7 @@ def jsonld(p, lang, url):
         elif p['key'] == 'fbrand':
             items.append((('ตรา' + p['brand']['th']) if th else p['brand']['en'], url))
         elif p['key'] == 'fworld':
-            items.append((p['wf']['wp']['th'] if th else p['wf']['wp']['en'], url))
+            items.append((p['wf']['en']['wp']['th'] if th else p['wf']['en']['wp']['en'], url))
         elif p['key'] == 'fblend':
             items.append(('ผสมปุ๋ยใช้เอง' if th else 'Blend your own', url))
         elif p['key'] == 'frice':
@@ -518,7 +527,7 @@ def write_brief_feeds(brief):
                      for i in brief.get('indicators', [])]
             fb = fert_brief()
             if fb:
-                lines.append((f"ยูเรียตลาดโลก {fb['usd']:,.0f} ดอลลาร์/ตัน" if th else f"World urea ${fb['usd']:,.0f}/t")
+                lines.append((f"ยูเรียตลาดโลก {fb['usd'] * (pp.fx_at(fb['date']) or 0):,.0f} บาท/ตัน" if th and pp.fx_at(fb['date']) else f"ยูเรียตลาดโลก {fb['usd']:,.0f} ดอลลาร์/ตัน" if th else f"World urea ${fb['usd']:,.0f}/t")
                              + (f" ({fb['y1']:+.1f}% {'ในรอบปี' if th else 'on the year'})" if fb['y1'] is not None else '')
                              + (f" · {'ยูเรียหน้าร้าน' if th else 'urea in Thai shops'} {fb['shop']:,} {'บาท/กระสอบ' if th else 'baht a bag'}"))
             note = brief.get('note_th' if th else 'note_en')
@@ -608,8 +617,8 @@ def main():
                                    month=FERT['survey'].get('month_th'), month_en=FERT['survey'].get('month_en'),
                                    n={r['npk']: r['baht_per_kg'] for r in FERT.get('nutrients', {}).get('N', [])}, pages=[x['npk'] for x in FPAGES]))
             if p['key'] == 'fworld':
-                _k = [p['wf']['wp']['key']]
-                ctx.update(wf=p['wf'], worlds=WORLDS, charts={'2y': pp.fert_chart(FERT, _k, lang, years=2),
+                _k = [p['wf']['en']['wp']['key']]
+                ctx.update(wf=p['wf'][lang], worlds=WORLDS, charts={'2y': pp.fert_chart(FERT, _k, lang, years=2),
                            '10y': pp.fert_chart(FERT, _k, lang, years=10), 'all': pp.fert_chart(FERT, _k, lang, years=70)})
             if p['key'] == 'fformula':
                 ctx.update(ff=p['ff'][lang])
@@ -689,14 +698,14 @@ def main():
         for wp in WORLDS:
             for lang in ('en', 'th'):
                 prefix = PREFIX[lang]
-                wf = fp.world_fill(wp, FERT)
+                wf = fp.world_fill(wp, FERT, lang)
                 html = env.get_template('embed_simple.html').render(
                     lang=lang, base_url=BASE_URL, ver=ver, page_url=f"{prefix}/fertilizer/world/{wp['slug']}/",
                     title=(wp['title_th'] if lang == 'th' else wp['title_en']),
-                    lead=(f"{wf['usd']:,.0f} ดอลลาร์/ตัน ({pp.fdate(datetime.date.fromisoformat(wf['date']), 'th', True)})" if lang == 'th'
+                    lead=(f"{wf['usd']:,.0f} บาท/ตัน ({pp.fdate(datetime.date.fromisoformat(wf['date']), 'th', True)})" if lang == 'th'
                           else f"${wf['usd']:,.0f} per tonne ({datetime.date.fromisoformat(wf['date']).strftime('%B %Y')})"),
                     chart=pp.fert_chart(FERT, [wp['key']], lang, years=10),
-                    unit=('ดอลลาร์สหรัฐต่อตัน' if lang == 'th' else 'US dollars per tonne'), source=('ธนาคารโลก' if lang == 'th' else 'World Bank'))
+                    unit=('บาทต่อตัน' if lang == 'th' else 'US dollars per tonne'), source=('ธนาคารโลก' if lang == 'th' else 'World Bank'))
                 out = DIST / f"{prefix.lstrip('/')}/embed/fertilizer-{wp['slug']}/index.html".lstrip('/')
                 out.parent.mkdir(parents=True, exist_ok=True)
                 out.write_text(html, encoding='utf-8')
