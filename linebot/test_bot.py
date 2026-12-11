@@ -176,6 +176,9 @@ class Webhook(unittest.TestCase):
         for i in bot.IDS:
             self.assertIn(prices()['items'][i]['name'], t)
 
+    def test_myid_returns_own_user_id(self):
+        self.assertEqual(self.send(msg('ไอดี', uid='Uabc123'))[0]['text'], 'Uabc123')
+
     def test_status_only_for_admin(self):
         self.send(ev('follow'), pb('a=all'))
         self.assertNotIn('ผู้รับราคา', self.send(msg('สถานะ'))[0]['text'])

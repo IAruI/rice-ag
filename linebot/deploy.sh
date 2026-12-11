@@ -44,7 +44,7 @@ done
 ADMIN_FILE="$HOME/.riceag_linebot_admin"
 if [ -z "${ADMIN_USER_ID:-}" ] && [ -f "$ADMIN_FILE" ]; then ADMIN_USER_ID=$(cat "$ADMIN_FILE"); fi
 if [ -z "${ADMIN_USER_ID:-}" ]; then
-  read -rp "Your own LINE user ID, so only you can use the 'สถานะ' command (LINE Developers Console > Basic settings > Your user ID). Enter to skip: " ADMIN_USER_ID
+  read -rp "Your own LINE user ID, so only you can use the 'สถานะ' command (after deploying, send 'ไอดี' to the bot to get it). Enter to skip: " ADMIN_USER_ID
 fi
 if [ -n "${ADMIN_USER_ID:-}" ]; then echo "$ADMIN_USER_ID" > "$ADMIN_FILE"; fi
 
