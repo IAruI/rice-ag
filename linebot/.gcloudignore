@@ -3,3 +3,6 @@ deploy.sh
 README.md
 test_bot.py
 __pycache__/
+make_richmenu.py
+richmenu.py
+richmenu.png

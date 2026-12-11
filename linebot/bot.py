@@ -31,9 +31,14 @@ STALE_DAYS = 7          # no price newer than this: send nothing rather than old
 MULTICAST_MAX = 500     # LINE limit per multicast request
 TH_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.']
 
-CMD_PICK = {'เลือกพันธุ์', 'เลือก', 'เปลี่ยน', 'เปลี่ยนพันธุ์', 'เมนู', 'menu'}
-CMD_PRICE = {'ราคา', 'ราคาวันนี้', 'ราคาข้าว', 'price'}
-CMD_STOP = {'หยุด', 'ยกเลิก', 'stop'}
+# Number shortcuts match the menu cards under the chat: 1 price, 2 varieties, 3 website, 0 stop.
+CMD_PRICE = {'1', 'ราคา', 'ราคาวันนี้', 'ราคาข้าว', 'price'}
+CMD_PICK = {'2', 'เลือกพันธุ์', 'เลือก', 'เปลี่ยน', 'เปลี่ยนพันธุ์', 'เมนู', 'menu'}
+CMD_SITE = {'3', 'เว็บ', 'เว็บไซต์', 'rice.ag', 'web'}
+CMD_STOP = {'0', 'หยุด', 'ยกเลิก', 'stop'}
+THAI_DIGITS = str.maketrans('๐๑๒๓๔๕๖๗๘๙', '0123456789')
+HELP = ('แตะเมนูด้านล่าง หรือพิมพ์ตัวเลข\n'
+        '1 ราคาวันนี้\n2 เลือกพันธุ์ข้าว\n3 เว็บไซต์ rice.ag\n0 หยุดรับราคา')
 CMD_START = {'เริ่ม', 'start'}
 CMD_STATUS = {'สถานะ', 'status'}
 CMD_ID = {'ไอดี', 'myid', 'id'}
@@ -145,7 +150,7 @@ def price_message(p, ids):
     lines += ['ราคาอ้างอิงขายส่ง โรงสีอาจรับซื้อต่ำกว่านี้ตามความชื้นและคุณภาพ',
               f'ดูกราฟและราคาย้อนหลัง: {link}',
               '',
-              'พิมพ์ "เลือกพันธุ์" เพื่อเปลี่ยนพันธุ์ข้าว · "หยุด" เพื่อหยุดรับ']
+              'พิมพ์ 2 เปลี่ยนพันธุ์ข้าว · 0 หยุดรับ']
     return {'type': 'text', 'text': '\n'.join(lines)}
 
 
@@ -169,8 +174,8 @@ def picker_items():
 
 
 def help_items():
-    return [{'type': 'action', 'action': {'type': 'message', 'label': t, 'text': t}}
-            for t in ('ราคา', 'เลือกพันธุ์', 'หยุด')]
+    return [{'type': 'action', 'action': {'type': 'message', 'label': label, 'text': t}}
+            for label, t in (('1 ราคาวันนี้', 'ราคา'), ('2 เลือกพันธุ์', 'เลือกพันธุ์'), ('3 rice.ag', 'เว็บ'))]
 
 
 def chosen_text(ids):
@@ -208,6 +213,7 @@ class Bot:
             self.reply(token, [text('สวัสดีครับ 🌾 RiceAG ส่งราคาข้าวเปลือกจากกรมการค้าภายในให้คุณทางไลน์ '
                                     + schedule_text(self.mode, self.send_time)
                                     + '\n\nแตะชื่อพันธุ์ข้าวด้านล่างเพื่อเลือก (เลือกได้หลายพันธุ์) แล้วกด "เสร็จแล้ว"'
+                                    + '\nเปลี่ยนได้ทุกเมื่อจากเมนูใต้แชท'
                                     + ('' if not ordered(sub.get('varieties')) else '\n\n' + chosen_text(sub.get('varieties'))),
                                     picker_items())])
         elif kind == 'unfollow':
@@ -248,7 +254,7 @@ class Bot:
         self.reply(token, msgs)
 
     def command(self, uid, token, raw):
-        t = raw.strip().lower()
+        t = raw.strip().lower().translate(THAI_DIGITS)
         sub = self.store.get(uid) or {}
         cur = ordered(sub.get('varieties'))
         if t in CMD_PICK:
@@ -261,7 +267,9 @@ class Bot:
                 self.reply(token, [text('ขออภัย ดึงราคาไม่ได้ในขณะนี้ ลองใหม่อีกครั้งภายหลัง', help_items())])
         elif t in CMD_STOP:
             self.store.update(uid, active=False)
-            self.reply(token, [text('หยุดส่งราคาแล้ว พิมพ์ "เริ่ม" เมื่อต้องการรับราคาอีกครั้ง')])
+            self.reply(token, [text('หยุดส่งราคาแล้ว พิมพ์ "เริ่ม" เมื่อต้องการรับราคาอีกครั้ง', help_items())])
+        elif t in CMD_SITE:
+            self.reply(token, [text(f'กราฟและราคาย้อนหลังทุกพันธุ์: {SITE}/', help_items())])
         elif t in CMD_START:
             if cur:
                 self.store.update(uid, active=True)
@@ -273,8 +281,7 @@ class Bot:
         elif t in CMD_STATUS and self.admin_id and uid == self.admin_id:
             self.reply(token, [text(self.status())])
         else:
-            self.reply(token, [text('พิมพ์ "ราคา" ดูราคาวันนี้ · "เลือกพันธุ์" เปลี่ยนพันธุ์ข้าว · "หยุด" หยุดรับราคา',
-                                    help_items())])
+            self.reply(token, [text(HELP, help_items())])
 
     def status(self):
         subs = [s for _, s in self.store.active() if ordered(s.get('varieties'))]
