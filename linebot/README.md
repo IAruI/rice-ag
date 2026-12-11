@@ -17,6 +17,7 @@ Runs on Google Cloud (project `linericeag`, region `asia-southeast1`): two Cloud
 - **เลือกพันธุ์**: change varieties
 - **หยุด** / **เริ่ม**: stop or restart the daily message
 - **สถานะ**: admin only (subscribers, messages used this month, last send)
+- **ไอดี**: replies with your own LINE user ID; paste it when `deploy.sh` asks, to become the admin
 
 ## Safety rules in the code
 

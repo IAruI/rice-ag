@@ -36,6 +36,7 @@ CMD_PRICE = {'ราคา', 'ราคาวันนี้', 'ราคาข�
 CMD_STOP = {'หยุด', 'ยกเลิก', 'stop'}
 CMD_START = {'เริ่ม', 'start'}
 CMD_STATUS = {'สถานะ', 'status'}
+CMD_ID = {'ไอดี', 'myid', 'id'}
 
 
 class DataError(Exception):
@@ -267,6 +268,8 @@ class Bot:
                 self.reply(token, [text(f'เริ่มส่งราคาอีกครั้ง {schedule_text(self.mode, self.send_time)}', help_items())])
             else:
                 self.reply(token, [text(chosen_text([]), picker_items())])
+        elif t in CMD_ID:
+            self.reply(token, [text(uid)])  # your own LINE user ID, for the admin setting in deploy.sh
         elif t in CMD_STATUS and self.admin_id and uid == self.admin_id:
             self.reply(token, [text(self.status())])
         else:
