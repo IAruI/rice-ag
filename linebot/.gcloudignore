@@ -1,0 +1,5 @@
+.gcloudignore
+deploy.sh
+README.md
+test_bot.py
+__pycache__/
