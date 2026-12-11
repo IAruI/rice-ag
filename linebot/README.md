@@ -1,0 +1,43 @@
+# rice.ag LINE bot
+
+Farmers add the LINE account, tap the paddy varieties they want (one, several or all five), and get those prices every morning with the source (กรมการค้าภายใน) and both dates: the date of the price and when rice.ag last updated it.
+
+Runs on Google Cloud (project `linericeag`, region `asia-southeast1`): two Cloud Run functions, Firestore and Cloud Scheduler. No Cloudflare.
+
+| Piece | What it does |
+|---|---|
+| `linebot-webhook` | Public. LINE calls it on every follow, tap and message. Checks LINE's signature. Replies are free. |
+| `linebot-daily` | Private. Cloud Scheduler calls it at 07:00 Bangkok. One message per subscriber, which counts toward the monthly LINE allowance. |
+| Firestore `subscribers/{userId}` | Chosen varieties and on/off. |
+| Prices | `src/static/data/prices.json` from this repo on GitHub, with rice.ag as a fallback. |
+
+## What farmers can type
+
+- **ราคา**: today's prices for their varieties (free, any time)
+- **เลือกพันธุ์**: change varieties
+- **หยุด** / **เริ่ม**: stop or restart the daily message
+- **สถานะ**: admin only (subscribers, messages used this month, last send)
+
+## Safety rules in the code
+
+- Sends nothing if the newest price is more than 7 days old or the file is broken.
+- Sends at most once per day; a retried run cannot message anyone twice (LINE retry keys).
+- If the monthly allowance is short, the oldest subscribers get it and the rest are logged.
+
+## Deploy or update
+
+In Google Cloud Shell:
+
+```
+git clone https://github.com/IAruI/rice-ag && cd rice-ag/linebot && bash deploy.sh
+```
+
+Later updates: `cd rice-ag && git pull && cd linebot && bash deploy.sh`.
+New LINE secret or token: `bash deploy.sh --new-keys`.
+Send time or mode (`daily` or `new_data`): edit the top of `deploy.sh`, then run it again.
+
+## Test
+
+```
+python3 linebot/test_bot.py
+```

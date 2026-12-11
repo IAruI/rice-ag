@@ -1,0 +1,338 @@
+"""rice.ag LINE bot: the logic, with no Google Cloud or network code in it.
+
+Farmers pick one or more paddy varieties; the bot sends those DIT prices every morning,
+with the source and the dates. Replies to users are free on LINE; only the daily send
+counts toward the monthly message allowance (one message per user per send).
+"""
+import datetime
+import json
+import re
+import urllib.parse
+import uuid
+from zoneinfo import ZoneInfo
+
+BKK = ZoneInfo('Asia/Bangkok')
+EPOCH = datetime.date(1970, 1, 1)
+SITE = 'https://rice.ag'
+
+# The five DIT paddy series on rice.ag, in the homepage order.
+# (series id, button label <= 20 chars, rice.ag page)
+VARIETIES = [
+    ('dit_paddy', 'ข้าวเจ้า', 'thailand-paddy'),
+    ('dit_paddy_supan', 'เจ้านาปี สุพรรณบุรี', 'thailand-paddy'),
+    ('dit_paddy_glu', 'ข้าวเหนียว', 'glutinous-paddy'),
+    ('dit_paddy_hm', 'หอมมะลิ', 'hom-mali-paddy'),
+    ('dit_paddy_pathum', 'ปทุมธานี', 'thailand-paddy'),
+]
+IDS = [v[0] for v in VARIETIES]
+LABEL = {v[0]: v[1] for v in VARIETIES}
+HUB = {v[0]: v[2] for v in VARIETIES}
+STALE_DAYS = 7          # no price newer than this: send nothing rather than old data
+MULTICAST_MAX = 500     # LINE limit per multicast request
+TH_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.']
+
+CMD_PICK = {'เลือกพันธุ์', 'เลือก', 'เปลี่ยน', 'เปลี่ยนพันธุ์', 'เมนู', 'menu'}
+CMD_PRICE = {'ราคา', 'ราคาวันนี้', 'ราคาข้าว', 'price'}
+CMD_STOP = {'หยุด', 'ยกเลิก', 'stop'}
+CMD_START = {'เริ่ม', 'start'}
+CMD_STATUS = {'สถานะ', 'status'}
+
+
+class DataError(Exception):
+    """The price file is missing, broken or too old to send."""
+
+
+# ---------- formatting ----------
+
+def thai_date(d):
+    return f'{d.day} {TH_MONTHS[d.month - 1]} {d.year + 543}'
+
+
+def thai_datetime(dt):
+    dt = dt.astimezone(BKK)
+    return f'{thai_date(dt.date())} เวลา {dt:%H:%M} น.'
+
+
+def baht(n):
+    return f'{n:,.0f}'
+
+
+def schedule_text(mode, send_time):
+    if mode == 'new_data':
+        return f'ทุกวันที่มีราคาใหม่ เวลา {send_time} น.'
+    return f'ทุกวัน เวลา {send_time} น.'
+
+
+def ordered(ids):
+    """Keep only known varieties, in the fixed order, no duplicates."""
+    s = set(ids or [])
+    return [i for i in IDS if i in s]
+
+
+# ---------- prices ----------
+
+def _iso_utc(s):
+    if not s:
+        return None
+    return datetime.datetime.fromisoformat(s.replace('Z', '+00:00'))
+
+
+def parse_prices(raw, today=None):
+    """Read rice.ag's prices.json into what the bot needs. Raises DataError if it can't be trusted."""
+    if isinstance(raw, (bytes, str)):
+        try:
+            raw = json.loads(raw)
+        except ValueError as e:
+            raise DataError(f'prices.json is not valid JSON: {e}')
+    try:
+        series = raw['series']
+    except (KeyError, TypeError):
+        raise DataError('prices.json has no "series"')
+    src = (raw.get('sources') or {}).get('dit') or {}
+    name = src.get('name') or ''
+    m = re.search(r'\(([^)]+)\)', name)
+    out = dict(
+        source_th=m.group(1) if m else (name or 'กรมการค้าภายใน'),
+        source_url=src.get('url') or 'https://pricelist.dit.go.th/',
+        updated=_iso_utc(src.get('last_ok')) or _iso_utc(raw.get('generated')),
+        items={},
+    )
+    for sid in IDS:
+        s = series.get(sid)
+        if not s or not s.get('d') or not s.get('thb') or len(s['d']) != len(s['thb']):
+            raise DataError(f'series {sid} missing or broken')
+        pts = [(d, v) for d, v in zip(s['d'], s['thb']) if v is not None]
+        if not pts:
+            raise DataError(f'series {sid} has no prices')
+        d, v = pts[-1]
+        prev = pts[-2][1] if len(pts) > 1 else None
+        out['items'][sid] = dict(id=sid, name=s.get('th') or LABEL[sid], thb=v, prev=prev,
+                                 date=EPOCH + datetime.timedelta(days=d))
+    newest = max(i['date'] for i in out['items'].values())
+    out['newest'] = newest
+    if today and (today - newest).days > STALE_DAYS:
+        raise DataError(f'newest paddy price is {newest}, older than {STALE_DAYS} days')
+    return out
+
+
+def price_message(p, ids):
+    """One text message with the chosen varieties, the source and both dates."""
+    ids = ordered(ids) or IDS
+    items = [p['items'][i] for i in ids]
+    same_date = len({i['date'] for i in items}) == 1
+    lines = ['🌾 ราคาข้าวเปลือก (ข้าวแห้ง ความชื้น 15%)']
+    if same_date:
+        lines.append(f'ราคา ณ วันที่ {thai_date(items[0]["date"])}')
+    for it in items:
+        lines.append('')
+        lines.append(it['name'] + ('' if same_date else f' (ราคา ณ {thai_date(it["date"])})'))
+        lines.append(f'{it["thb"] / 1000:,.2f} บาท/กก. · ตันละ {baht(it["thb"])} บาท')
+        if it['prev'] is not None:
+            diff = it['thb'] - it['prev']
+            if diff > 0:
+                lines.append(f'▲ +{baht(diff)} บาท/ตัน จากราคาครั้งก่อน')
+            elif diff < 0:
+                lines.append(f'▼ -{baht(-diff)} บาท/ตัน จากราคาครั้งก่อน')
+            else:
+                lines.append('เท่ากับราคาครั้งก่อน')
+    host = urllib.parse.urlparse(p['source_url']).netloc or p['source_url']
+    lines += ['', f'ที่มา: {p["source_th"]} ({host})']
+    if p.get('updated'):
+        lines.append(f'อัปเดตล่าสุด: {thai_datetime(p["updated"])}')
+    hubs = {HUB[i] for i in ids}
+    link = f'{SITE}/prices/{hubs.pop()}/' if len(hubs) == 1 else f'{SITE}/'
+    lines += ['ราคาอ้างอิงขายส่ง โรงสีอาจรับซื้อต่ำกว่านี้ตามความชื้นและคุณภาพ',
+              f'ดูกราฟและราคาย้อนหลัง: {link}',
+              '',
+              'พิมพ์ "เลือกพันธุ์" เพื่อเปลี่ยนพันธุ์ข้าว · "หยุด" เพื่อหยุดรับ']
+    return {'type': 'text', 'text': '\n'.join(lines)}
+
+
+# ---------- LINE message pieces ----------
+
+def text(t, quick=None):
+    m = {'type': 'text', 'text': t}
+    if quick:
+        m['quickReply'] = {'items': quick}
+    return m
+
+
+def picker_items():
+    items = [{'type': 'action', 'action': {'type': 'postback', 'label': LABEL[i], 'data': f'a=toggle&v={i}',
+                                           'displayText': LABEL[i]}} for i in IDS]
+    items.append({'type': 'action', 'action': {'type': 'postback', 'label': 'ทุกพันธุ์', 'data': 'a=all',
+                                               'displayText': 'ทุกพันธุ์'}})
+    items.append({'type': 'action', 'action': {'type': 'postback', 'label': 'เสร็จแล้ว', 'data': 'a=done',
+                                               'displayText': 'เสร็จแล้ว'}})
+    return items
+
+
+def help_items():
+    return [{'type': 'action', 'action': {'type': 'message', 'label': t, 'text': t}}
+            for t in ('ราคา', 'เลือกพันธุ์', 'หยุด')]
+
+
+def chosen_text(ids):
+    ids = ordered(ids)
+    if not ids:
+        return 'ยังไม่ได้เลือกพันธุ์ข้าว แตะชื่อพันธุ์ด้านล่างเพื่อเลือก (เลือกได้หลายพันธุ์)'
+    names = '\n'.join(f'• {LABEL[i]}' for i in ids)
+    return f'ตอนนี้เลือกไว้:\n{names}\n\nแตะชื่อพันธุ์เพื่อเพิ่มหรือเอาออก แล้วกด "เสร็จแล้ว"'
+
+
+# ---------- webhook ----------
+
+class Bot:
+    """Handles LINE webhook events. store, line and get_prices are injected so tests need no cloud."""
+
+    def __init__(self, store, line, get_prices, mode='daily', send_time='07:00', admin_id=None, log=print):
+        self.store, self.line, self.get_prices = store, line, get_prices
+        self.mode, self.send_time, self.admin_id, self.log = mode, send_time, admin_id, log
+
+    def handle(self, body):
+        for ev in body.get('events', []):
+            try:
+                self.event(ev)
+            except Exception as e:  # one bad event must not drop the others
+                self.log(f'event failed: {type(e).__name__}: {e}')
+
+    def event(self, ev):
+        src = ev.get('source') or {}
+        if src.get('type') != 'user' or not src.get('userId'):
+            return  # groups and rooms are not supported
+        uid, token, kind = src['userId'], ev.get('replyToken'), ev.get('type')
+        if kind == 'follow':
+            self.store.follow(uid)
+            sub = self.store.get(uid) or {}
+            self.reply(token, [text('สวัสดีครับ 🌾 RiceAG ส่งราคาข้าวเปลือกจากกรมการค้าภายในให้คุณทางไลน์ '
+                                    + schedule_text(self.mode, self.send_time)
+                                    + '\n\nแตะชื่อพันธุ์ข้าวด้านล่างเพื่อเลือก (เลือกได้หลายพันธุ์) แล้วกด "เสร็จแล้ว"'
+                                    + ('' if not ordered(sub.get('varieties')) else '\n\n' + chosen_text(sub.get('varieties'))),
+                                    picker_items())])
+        elif kind == 'unfollow':
+            self.store.update(uid, active=False)
+        elif kind == 'postback':
+            self.postback(uid, token, (ev.get('postback') or {}).get('data', ''))
+        elif kind == 'message' and (ev.get('message') or {}).get('type') == 'text':
+            self.command(uid, token, ev['message'].get('text', ''))
+
+    def postback(self, uid, token, data):
+        q = dict(urllib.parse.parse_qsl(data))
+        sub = self.store.get(uid) or {}
+        cur = ordered(sub.get('varieties'))
+        a = q.get('a')
+        if a == 'toggle' and q.get('v') in IDS:
+            v = q['v']
+            cur = ordered([i for i in cur if i != v] if v in cur else cur + [v])
+            self.store.update(uid, varieties=cur, active=True)
+            self.reply(token, [text(chosen_text(cur), picker_items())])
+        elif a == 'all':
+            self.store.update(uid, varieties=list(IDS), active=True)
+            self.reply(token, [text(chosen_text(IDS), picker_items())])
+        elif a == 'done':
+            self.done(uid, token, cur)
+
+    def done(self, uid, token, cur):
+        if not cur:
+            self.reply(token, [text(chosen_text([]), picker_items())])
+            return
+        self.store.update(uid, varieties=cur, active=True)
+        names = ', '.join(LABEL[i] for i in cur)
+        msgs = [text(f'เรียบร้อย ✅ จะส่งราคาให้{schedule_text(self.mode, self.send_time)}\n'
+                     f'พันธุ์ที่เลือก: {names}\n'
+                     'พิมพ์ "ราคา" เพื่อดูราคาได้ทุกเมื่อ')]
+        p = self.prices_or_none()
+        if p:
+            msgs.append(price_message(p, cur))
+        self.reply(token, msgs)
+
+    def command(self, uid, token, raw):
+        t = raw.strip().lower()
+        sub = self.store.get(uid) or {}
+        cur = ordered(sub.get('varieties'))
+        if t in CMD_PICK:
+            self.reply(token, [text(chosen_text(cur), picker_items())])
+        elif t in CMD_PRICE:
+            p = self.prices_or_none()
+            if p:
+                self.reply(token, [price_message(p, cur or IDS)])
+            else:
+                self.reply(token, [text('ขออภัย ดึงราคาไม่ได้ในขณะนี้ ลองใหม่อีกครั้งภายหลัง', help_items())])
+        elif t in CMD_STOP:
+            self.store.update(uid, active=False)
+            self.reply(token, [text('หยุดส่งราคาแล้ว พิมพ์ "เริ่ม" เมื่อต้องการรับราคาอีกครั้ง')])
+        elif t in CMD_START:
+            if cur:
+                self.store.update(uid, active=True)
+                self.reply(token, [text(f'เริ่มส่งราคาอีกครั้ง {schedule_text(self.mode, self.send_time)}', help_items())])
+            else:
+                self.reply(token, [text(chosen_text([]), picker_items())])
+        elif t in CMD_STATUS and self.admin_id and uid == self.admin_id:
+            self.reply(token, [text(self.status())])
+        else:
+            self.reply(token, [text('พิมพ์ "ราคา" ดูราคาวันนี้ · "เลือกพันธุ์" เปลี่ยนพันธุ์ข้าว · "หยุด" หยุดรับราคา',
+                                    help_items())])
+
+    def status(self):
+        subs = [s for _, s in self.store.active() if ordered(s.get('varieties'))]
+        meta = self.store.get_meta() or {}
+        try:
+            limit, used = self.line.quota()
+            q = f'{used}/{limit}' if limit is not None else f'{used} (ไม่จำกัด)'
+        except Exception as e:
+            q = f'อ่านไม่ได้ ({type(e).__name__})'
+        last = meta.get('last_send_date') or '-'
+        return (f'ผู้รับราคา: {len(subs)} คน\nข้อความเดือนนี้: {q}\n'
+                f'ส่งล่าสุด: {last} ({meta.get("last_sent", 0)} คน, ข้าม {meta.get("last_skipped", 0)} คน)')
+
+    def prices_or_none(self):
+        try:
+            return self.get_prices()
+        except Exception as e:
+            self.log(f'prices unavailable: {type(e).__name__}: {e}')
+            return None
+
+    def reply(self, token, messages):
+        if token:
+            self.line.reply(token, messages[:5])
+
+
+# ---------- daily send ----------
+
+def daily_send(store, line, get_prices, mode='daily', now=None, log=print):
+    """Send each active subscriber one message with their varieties. Safe to retry the same day."""
+    now = (now or datetime.datetime.now(datetime.timezone.utc)).astimezone(BKK)
+    today = now.date()
+    meta = store.get_meta() or {}
+    if meta.get('last_send_date') == today.isoformat():
+        return dict(status='skipped', reason='already sent today')
+    p = get_prices()                     # raises if the data is missing, broken or stale
+    if (today - p['newest']).days > STALE_DAYS:
+        raise DataError(f'newest paddy price is {p["newest"]}, older than {STALE_DAYS} days')
+    if mode == 'new_data' and meta.get('last_price_date') == p['newest'].isoformat():
+        return dict(status='skipped', reason='no new price since last send')
+
+    subs = [(uid, s) for uid, s in store.active() if ordered(s.get('varieties'))]
+    subs.sort(key=lambda x: str(x[1].get('created') or ''))   # oldest subscribers first if the allowance runs short
+    limit, used = line.quota()
+    room = len(subs) if limit is None else max(0, limit - used)
+    skipped = subs[room:]
+    subs = subs[:room]
+    if skipped:
+        log(f'WARNING: monthly LINE allowance short: {len(skipped)} subscribers not sent today ({used}/{limit} used)')
+
+    groups = {}
+    for uid, s in subs:
+        groups.setdefault(tuple(ordered(s['varieties'])), []).append(uid)
+    sent = 0
+    for key, uids in sorted(groups.items()):
+        msg = price_message(p, list(key))
+        for n in range(0, len(uids), MULTICAST_MAX):
+            chunk = uids[n:n + MULTICAST_MAX]
+            # same key on a retry today, so LINE drops the duplicate instead of sending twice
+            retry_key = str(uuid.uuid5(uuid.NAMESPACE_URL, f'rice.ag/{today}/{",".join(key)}/{n}'))
+            line.multicast(chunk, [msg], retry_key)
+            sent += len(chunk)
+    store.set_meta(last_send_date=today.isoformat(), last_price_date=p['newest'].isoformat(),
+                   last_sent=sent, last_skipped=len(skipped))
+    return dict(status='sent', sent=sent, skipped=len(skipped), groups=len(groups), price_date=p['newest'].isoformat())
