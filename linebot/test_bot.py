@@ -169,7 +169,22 @@ class Webhook(unittest.TestCase):
         self.send(msg('เริ่ม'))
         self.assertTrue(self.store.get('U1')['active'])
         self.assertIn('quickReply', self.send(msg('เลือกพันธุ์'))[0])
-        self.assertIn('พิมพ์ "ราคา"', self.send(msg('สวัสดี'))[0]['text'])
+        self.assertIn('1 ราคาวันนี้', self.send(msg('สวัสดี'))[0]['text'])
+
+    def test_number_shortcuts_including_thai_digits(self):
+        self.send(ev('follow'), pb('a=toggle&v=dit_paddy_hm'))
+        self.assertIn('ข้าวเปลือกหอมมะลิ', self.send(msg('1'))[0]['text'])
+        self.assertIn('ข้าวเปลือกหอมมะลิ', self.send(msg('๑'))[0]['text'])
+        self.assertIn('quickReply', self.send(msg('2'))[0])
+        self.assertIn('https://rice.ag/', self.send(msg('3'))[0]['text'])
+        self.send(msg('๐'))
+        self.assertFalse(self.store.get('U1')['active'])
+        footer = self.send(msg('1'))[0]['text'].splitlines()[-1]
+        self.assertEqual(footer, 'พิมพ์ 2 เปลี่ยนพันธุ์ข้าว · 0 หยุดรับ')
+
+    def test_quick_reply_labels_within_limit(self):
+        for it in bot.help_items():
+            self.assertLessEqual(len(it['action']['label']), 20)
 
     def test_price_for_someone_who_has_not_chosen_shows_all(self):
         t = self.send(msg('ราคา', uid='U9'))[0]['text']
@@ -273,6 +288,49 @@ class Daily(unittest.TestCase):
         with self.assertRaises(bot.DataError):
             bot.daily_send(store, line, lambda: bot.parse_prices(RAW), now=late, log=lambda *a: None)
         self.assertEqual(line.casts, [])
+
+
+class RichMenu(unittest.TestCase):
+    def test_menu_object_and_image_meet_line_rules(self):
+        import richmenu
+        from PIL import Image
+        m = richmenu.menu()
+        self.assertLessEqual(len(m['chatBarText']), 14)
+        self.assertEqual((m['size']['width'], m['size']['height']), (2500, 843))
+        self.assertEqual(sum(a['bounds']['width'] for a in m['areas']), 2500)
+        for a in m['areas']:
+            b = a['bounds']
+            self.assertLessEqual(b['x'] + b['width'], 2500)
+            self.assertLessEqual(len(a['action']['label']), 20)
+        texts = [a['action'].get('text') for a in m['areas']]
+        self.assertIn(texts[0], bot.CMD_PRICE)
+        self.assertIn(texts[1], bot.CMD_PICK)
+        with Image.open(richmenu.IMAGE) as im:
+            self.assertEqual(im.size, (2500, 843))
+        self.assertLess(richmenu.IMAGE.stat().st_size, 1024 * 1024)
+
+    def test_new_menu_is_live_before_old_one_is_deleted(self):
+        import richmenu
+        calls = []
+
+        def fake_call(method, url, token, body=None, ctype='application/json'):
+            calls.append((method, url.split('/v2/bot')[1], ctype))
+            if url.endswith('/richmenu/list'):
+                return {'richmenus': [{'richMenuId': 'old1', 'name': richmenu.NAME},
+                                      {'richMenuId': 'other', 'name': 'someone-else'}]}
+            if method == 'POST' and url.endswith('/richmenu'):
+                return {'richMenuId': 'new1'}
+            return {}
+        orig, richmenu.call = richmenu.call, fake_call
+        os.environ['LINE_TOKEN'] = 't'
+        try:
+            richmenu.main()
+        finally:
+            richmenu.call = orig
+        self.assertEqual([c[:2] for c in calls], [
+            ('GET', '/richmenu/list'), ('POST', '/richmenu'), ('POST', '/richmenu/new1/content'),
+            ('POST', '/user/all/richmenu/new1'), ('DELETE', '/richmenu/old1')])
+        self.assertEqual(calls[2][2], 'image/png')
 
 
 if __name__ == '__main__':

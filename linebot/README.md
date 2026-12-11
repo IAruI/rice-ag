@@ -11,11 +11,17 @@ Runs on Google Cloud (project `linericeag`, region `asia-southeast1`): two Cloud
 | Firestore `subscribers/{userId}` | Chosen varieties and on/off. |
 | Prices | `src/static/data/prices.json` from this repo on GitHub, with rice.ag as a fallback. |
 
-## What farmers can type
+## What farmers tap or type
 
-- **ราคา**: today's prices for their varieties (free, any time)
-- **เลือกพันธุ์**: change varieties
-- **หยุด** / **เริ่ม**: stop or restart the daily message
+A menu sits under the chat at all times (`richmenu.png`, set up by `richmenu.py`; redraw it with `make_richmenu.py`).
+Its three cards match the number shortcuts, so nobody has to type a word:
+
+- **1** or **ราคา**: today's prices for their varieties (free, any time)
+- **2** or **เลือกพันธุ์**: change varieties
+- **3** or **เว็บ**: link to rice.ag
+- **0** or **หยุด** / **เริ่ม**: stop or restart the daily message
+
+Thai digits (๑ ๒ ๓ ๐) work too.
 - **สถานะ**: admin only (subscribers, messages used this month, last send)
 - **ไอดี**: replies with your own LINE user ID; paste it when `deploy.sh` asks, to become the admin
 
