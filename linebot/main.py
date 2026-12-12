@@ -20,11 +20,16 @@ PRICE_URLS = [u for u in os.environ.get('PRICES_URLS', ','.join([
     'https://raw.githubusercontent.com/IAruI/rice-ag/main/src/static/data/prices.json',
     'https://rice.ag/static/data/prices.json',
 ])).split(',') if u]
+FERT_URLS = [u for u in os.environ.get('FERT_URLS', ','.join([
+    'https://raw.githubusercontent.com/IAruI/rice-ag/main/src/static/data/fertilizer.json',
+    'https://rice.ag/static/data/fertilizer.json',
+])).split(',') if u]
 MODE = os.environ.get('SEND_MODE', 'daily')          # 'daily' or 'new_data'
 SEND_TIME = os.environ.get('SEND_TIME_LABEL', '07:00')
 CACHE_SECONDS = 600
 
 _cache = {'at': 0.0, 'p': None}
+_fcache = {'at': 0.0, 'f': None}
 _store = _line = None
 
 
@@ -59,13 +64,30 @@ def get_prices(fresh=False):
     raise bot.DataError('no usable price file: ' + ' | '.join(errors))
 
 
+def get_fert():
+    if _fcache['f'] and time.time() - _fcache['at'] < CACHE_SECONDS:
+        return _fcache['f']
+    today = datetime.datetime.now(bot.BKK).date()
+    errors = []
+    for url in FERT_URLS:
+        try:
+            r = requests.get(url, timeout=20)
+            r.raise_for_status()
+            f = bot.parse_fert(r.content, today)
+            _fcache.update(at=time.time(), f=f)
+            return f
+        except Exception as e:
+            errors.append(f'{url}: {type(e).__name__}: {e}')
+    raise bot.DataError('no usable fertilizer file: ' + ' | '.join(errors))
+
+
 @functions_framework.http
 def webhook(request):
     body = request.get_data()
     if not valid_signature(os.environ.get('LINE_CHANNEL_SECRET', ''), body, request.headers.get('X-Line-Signature', '')):
         return ('bad signature', 401)
     b = bot.Bot(get_store(), get_line(), get_prices, mode=MODE, send_time=SEND_TIME,
-                admin_id=os.environ.get('ADMIN_USER_ID') or None)
+                admin_id=os.environ.get('ADMIN_USER_ID') or None, get_fert=get_fert)
     b.handle(json.loads(body or b'{}'))
     return ('OK', 200)
 

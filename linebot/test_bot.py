@@ -19,6 +19,12 @@ from store import MemoryStore  # noqa: E402
 
 RAW = json.loads((HERE.parent / 'src/static/data/prices.json').read_text(encoding='utf-8'))
 NEWEST = max(bot.EPOCH + datetime.timedelta(days=RAW['series'][i]['d'][-1]) for i in bot.IDS)
+FERT = json.loads((HERE.parent / 'src/static/data/fertilizer.json').read_text(encoding='utf-8'))
+FERT_DAY = datetime.date.fromisoformat(FERT['national']['published'])     # the day OAE posted its newest month
+
+
+def fert():
+    return bot.parse_fert(FERT, FERT_DAY)
 
 
 def prices():
@@ -126,7 +132,7 @@ class Signature(unittest.TestCase):
 class Webhook(unittest.TestCase):
     def setUp(self):
         self.store, self.line = MemoryStore(), FakeLine(limit=300, used=12)
-        self.bot = bot.Bot(self.store, self.line, prices, admin_id='UADMIN', log=lambda *a: None)
+        self.bot = bot.Bot(self.store, self.line, prices, admin_id='UADMIN', log=lambda *a: None, get_fert=fert)
 
     def send(self, *events):
         self.bot.handle({'events': list(events)})
@@ -184,14 +190,15 @@ class Webhook(unittest.TestCase):
         self.send(msg('เริ่ม'))
         self.assertTrue(self.store.get('U1')['active'])
         self.assertIn('quickReply', self.send(msg('เลือกพันธุ์'))[0])
-        self.assertIn('1 ราคาล่าสุด', self.send(msg('สวัสดี'))[0]['text'])
+        self.assertIn('1 ราคาข้าวล่าสุด', self.send(msg('สวัสดี'))[0]['text'])
 
     def test_number_shortcuts_including_thai_digits(self):
         self.send(ev('follow'))
         self.assertIn('ข้าวเปลือกหอมมะลิ', self.send(msg('1'))[0]['text'])
         self.assertIn('ข้าวเปลือกหอมมะลิ', self.send(msg('๑'))[0]['text'])
         self.assertIn('quickReply', self.send(msg('2'))[0])
-        self.assertIn('https://rice.ag/', self.send(msg('3'))[0]['text'])
+        self.assertIn('ราคาปุ๋ย', self.send(msg('3'))[0]['text'])
+        self.assertIn('https://rice.ag/', self.send(msg('4'))[0]['text'])
         self.send(msg('๐'))
         self.assertFalse(self.store.get('U1')['active'])
         footer = self.send(msg('1'))[0]['text'].splitlines()[-1]
@@ -231,6 +238,41 @@ class Webhook(unittest.TestCase):
         b = bot.Bot(self.store, self.line, broken, log=lambda *a: None)
         b.handle({'events': [msg('ราคา')]})
         self.assertIn('ขออภัย', self.line.replies[-1][1][0]['text'])
+
+
+class Fertilizer(unittest.TestCase):
+    def test_message_is_short_dated_and_sourced(self):
+        t = bot.fert_message(fert())['text']
+        lines = t.splitlines()
+        self.assertEqual(lines[0], '🌱 ราคาปุ๋ย บาท/กระสอบ 50 กก.')
+        self.assertTrue(lines[1].startswith('อัปเดต ') and 'ราคาเดือน' in lines[1], lines[1])
+        self.assertEqual(lines[2], 'ที่มา: สศก. ราคาขายส่ง กทม.')
+        urea = next(f for f in FERT['formulas'] if f['npk'] == '46-0-0')
+        self.assertIn(f"46-0-0 ยูเรีย  {urea['median']:,}", t)
+        import re
+        self.assertEqual(sum(1 for l in lines if re.match(r'\d+-\d+-\d+ ', l)), 8)   # the 8 OAE formulas, nothing to choose
+        self.assertLess(len(t), 500)
+
+    def test_falls_back_to_the_coop_then_refuses(self):
+        later = FERT_DAY + datetime.timedelta(days=200)                     # OAE stopped updating
+        f = copy.deepcopy(FERT)
+        f['basis']['date'] = (later - datetime.timedelta(days=3)).isoformat()
+        r = bot.parse_fert(f, later)
+        self.assertEqual(r['src'], 'สหกรณ์ท่าบ่อ ราคาขายปลีก')
+        with self.assertRaises(bot.DataError):
+            bot.parse_fert(FERT, later)                                    # co-op list too old as well
+        with self.assertRaises(bot.DataError):
+            bot.parse_fert(b'{oops', FERT_DAY)
+
+    def test_button_and_outage(self):
+        store, line = MemoryStore(), FakeLine()
+        b = bot.Bot(store, line, prices, log=lambda *a: None, get_fert=fert)
+        b.handle({'events': [msg('ปุ๋ย')]})
+        self.assertIn('ที่มา: สศก.', line.replies[-1][1][0]['text'])
+        def broken():
+            raise bot.DataError('down')
+        bot.Bot(store, line, prices, log=lambda *a: None, get_fert=broken).handle({'events': [msg('3')]})
+        self.assertIn('ขออภัย ดึงราคาปุ๋ยไม่ได้', line.replies[-1][1][0]['text'])
 
 
 class Daily(unittest.TestCase):
@@ -311,17 +353,19 @@ class RichMenu(unittest.TestCase):
         from PIL import Image
         m = richmenu.menu()
         self.assertLessEqual(len(m['chatBarText']), 14)
-        self.assertEqual((m['size']['width'], m['size']['height']), (2500, 843))
-        self.assertEqual(sum(a['bounds']['width'] for a in m['areas']), 2500)
+        self.assertEqual((m['size']['width'], m['size']['height']), (2500, 1686))
+        self.assertEqual(sum(a['bounds']['width'] * a['bounds']['height'] for a in m['areas']), 2500 * 1686)
         for a in m['areas']:
             b = a['bounds']
             self.assertLessEqual(b['x'] + b['width'], 2500)
+            self.assertLessEqual(b['y'] + b['height'], 1686)
             self.assertLessEqual(len(a['action']['label']), 20)
         texts = [a['action'].get('text') for a in m['areas']]
         self.assertIn(texts[0], bot.CMD_PRICE)
         self.assertIn(texts[1], bot.CMD_PICK)
+        self.assertIn(texts[2], bot.CMD_FERT)
         with Image.open(richmenu.IMAGE) as im:
-            self.assertEqual(im.size, (2500, 843))
+            self.assertEqual(im.size, (2500, 1686))
         self.assertLess(richmenu.IMAGE.stat().st_size, 1024 * 1024)
 
     def test_new_menu_is_live_before_old_one_is_deleted(self):
