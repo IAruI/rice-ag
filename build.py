@@ -103,7 +103,7 @@ def load_fert():
     except Exception:
         return {}
     by = {f['npk']: f for f in F.get('formulas', [])}
-    F['key'] = [by[k] for k in ('46-0-0', '16-20-0', '15-15-15', '0-0-60', '21-0-0', '16-8-8', '13-13-21', '18-46-0') if k in by]
+    F['key'] = [by[k] for k in ('46-0-0', '16-20-0', '16-16-8', '15-15-15', '13-13-21', '18-46-0', '0-0-60', '21-0-0') if k in by]
     F['urea'] = by.get('46-0-0')
     un = next((r for r in F.get('nutrients', {}).get('N', []) if r['npk'] == '46-0-0'), None)
     # yearly averages of the world series (complete years, plus the current year to date)
@@ -141,18 +141,26 @@ def fert_lead(F, lang):
     if not u:
         return ''
     w = (F.get('world') or {}).get('urea')
+    r = u.get('retail')
+    if u.get('src') == 'oae':
+        mon = fp.month_name(u['month'], lang)
+        if lang == 'th':
+            out = f"ราคาขายส่งกรุงเทพฯ {mon} (สำนักงานเศรษฐกิจการเกษตร): ยูเรีย 46-0-0 กระสอบ 50 กก. {pp.num(u['median'])} บาท"
+            out += f" สูตร 16-20-0 {pp.num(a['median'])} บาท" if a else ''
+            out += f" และ 15-15-15 {pp.num(b['median'])} บาท" if b else ''
+            out += f" ราคาขายปลีกยูเรียในรายการของสหกรณ์ท่าบ่อ {pp.num(r['low'])}–{pp.num(r['high'])} บาท" if r and r['count'] > 1 else ''
+            return out
+        out = f"Bangkok wholesale prices for {mon} (Office of Agricultural Economics): urea (46-0-0) {pp.num(u['median'])} baht for a 50 kg bag"
+        out += f", 16-20-0 {pp.num(a['median'])} baht" if a else ''
+        out += f" and 15-15-15 {pp.num(b['median'])} baht" if b else ''
+        out += '.'
+        out += f" Urea on the Tha Bo co-op's retail list: {pp.num(r['low'])}–{pp.num(r['high'])} baht." if r and r['count'] > 1 else ''
+        return out
     if lang == 'th':
         out = f"ปุ๋ยยูเรีย 46-0-0 กระสอบ 50 กก. ราว {pp.num(u['median'])} บาท ตามรายการราคาของ{(F.get('basis') or {}).get('name_th', 'สหกรณ์')}"
-        out += f" ({pp.num(u['low'])}–{pp.num(u['high'])})" if u['count'] > 1 else ''
-        out += f" สูตร 16-20-0 ราว {pp.num(a['median'])} บาท" if a else ''
-        out += f" และ 15-15-15 ราว {pp.num(b['median'])} บาท" if b else ''
         out += f" ราคายูเรียตลาดโลก {pp.num(w['usd'])} ดอลลาร์ต่อตัน ({pp.fdate(datetime.date.fromisoformat(w['date']), 'th', True)})" if w else ''
         return out
-    out = f"Urea (46-0-0) costs about {pp.num(u['median'])} baht for a 50 kg bag on a Thai farmers' co-op price list"
-    out += f" ({pp.num(u['low'])}–{pp.num(u['high'])})" if u['count'] > 1 else ''
-    out += f"; 16-20-0 about {pp.num(a['median'])} baht" if a else ''
-    out += f" and 15-15-15 about {pp.num(b['median'])} baht" if b else ''
-    out += '.'
+    out = f"Urea (46-0-0) costs about {pp.num(u['median'])} baht for a 50 kg bag on a Thai farmers' co-op price list."
     out += f" World urea was ${pp.num(w['usd'])} per tonne in {datetime.date.fromisoformat(w['date']).strftime('%B %Y')}." if w else ''
     return out
 
@@ -347,8 +355,10 @@ def og_spec(p, lang):
             return (h['h1'][lang], big, unit, f"{name} · {pp.when(st, lang)} · {pp.srcnames(st, lang)}", TAGR)
     if k == 'fertilizer' and FERT.get('urea'):
         return (('ราคาปุ๋ยวันนี้' if th else 'Fertilizer prices in Thailand'), pp.num(FERT['urea']['median']), ('บาท/กระสอบ' if th else 'baht a bag'),
-                ('ยูเรีย 46-0-0 กระสอบ 50 กก. สหกรณ์ท่าบ่อ · ' if th else 'Urea 46-0-0, 50 kg bag, Tha Bo co-op · ') +
-                (pp.fdate(datetime.date.fromisoformat(FERT['basis']['date']), lang) if FERT['basis'].get('date') else ''), TAGF)
+                ((('ยูเรีย 46-0-0 กระสอบ 50 กก. ขายส่งกรุงเทพฯ · ' if th else 'Urea 46-0-0, 50 kg bag, Bangkok wholesale · ') + fp.month_name(FERT['urea']['month'], lang))
+                 if FERT['urea'].get('src') == 'oae' else
+                 (('ยูเรีย 46-0-0 กระสอบ 50 กก. สหกรณ์ท่าบ่อ · ' if th else 'Urea 46-0-0, 50 kg bag, Tha Bo co-op · ') +
+                  (pp.fdate(datetime.date.fromisoformat(FERT['basis']['date']), lang) if FERT['basis'].get('date') else ''))), TAGF)
     if k == 'fformula':
         f = p['ff'][lang]['f']
         return ((f"ราคาปุ๋ย {f['npk']} วันนี้" if th else f"{f['npk']} fertilizer price"), pp.num(f['median']), ('บาท/กระสอบ' if th else 'baht a bag'),
@@ -459,7 +469,7 @@ def fert_brief():
     w = (FERT.get('world') or {}).get('urea')
     if not w or not FERT.get('urea'):
         return None
-    return dict(usd=w['usd'], date=w['date'], y1=w.get('y1'), shop=FERT['urea']['median'],
+    return dict(usd=w['usd'], date=w['date'], y1=w.get('y1'), shop=FERT['urea']['median'], wholesale=FERT['urea'].get('src') == 'oae',
                 ratio=AFFORD['current'] if AFFORD else None, median=AFFORD['median'] if AFFORD else None)
 
 def write_brief_feeds(brief):
@@ -576,6 +586,9 @@ def main():
                 ctx.update(brand=p['brand'])
             if p['key'] == 'fguide':
                 ctx.update(fg=dict(med=FERT['calc']['formulas'], urea=(FERT.get('urea') or {}).get('median'),
+                                   src={f['npk']: f.get('src') for f in FERT.get('formulas', [])},
+                                   month_th=fp.month_name(FERT['national']['month'], 'th') if FERT.get('national') else '',
+                                   month_en=fp.month_name(FERT['national']['month'], 'en') if FERT.get('national') else '',
                                    paddy=(FERT.get('paddy') or {}).get('baht_per_kg'),
                                    date_th=pp.fdate(datetime.date.fromisoformat(FERT['basis']['date']), 'th') if FERT['basis'].get('date') else '',
                                    date_en=pp.fdate(datetime.date.fromisoformat(FERT['basis']['date']), 'en') if FERT['basis'].get('date') else '',

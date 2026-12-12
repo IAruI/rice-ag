@@ -50,6 +50,14 @@ def test_quiet_source():
     assert len(p) == 1 and 'nothing new since 19 Nov 2026' in p[0], p     # FAO's 1 Nov figure is normal for a monthly source
 
 
+def test_late_monthly_source():
+    t = sandbox(fert_oae={'series': {'46-0-0': {'2026-08-01': 19050.0}}})
+    p = run(t)
+    assert len(p) == 1 and 'OAE' in p[0] and 'still for August 2026' in p[0], p
+    t = sandbox(fert_oae={'series': {'46-0-0': {'2026-10-01': 18867.0}}})
+    assert run(t) == [], 'October posted in mid-November is on time in December'
+
+
 def test_hidden_series_and_missing_file():
     t = sandbox()
     (t / 'prices.json').write_text(json.dumps({'stale': {'vn_jas': '2026-10-01'}}), encoding='utf-8')

@@ -24,9 +24,9 @@
     <h2>Today's prices and basal cost per rai</h2>
     <div class="table-scroll" tabindex="0"><table>
       <thead><tr><th>Formula</th><th class="num">Median per bag</th><th class="num">25 kg/rai</th><th class="num">30 kg/rai</th></tr></thead>
-      <tbody>{% for k in ['16-20-0', '18-20-0', '16-16-8', '15-15-15', '13-13-21', '16-8-8'] if k in fg.med %}<tr><td>{% if k in fg.pages %}<a href="{{ prefix }}/fertilizer/{{ k }}/">{{ k }}</a>{% else %}{{ k }}{% endif %}</td><td class="num">{{ fg.med[k] | pxnum }} baht</td><td class="num">{{ (fg.med[k] / 2) | pxnum }} baht</td><td class="num">{{ (fg.med[k] * 0.6) | pxnum }} baht</td></tr>{% endfor %}</tbody>
+      <tbody>{% for k in ['16-20-0', '18-20-0', '16-16-8', '15-15-15', '13-13-21', '16-8-8'] if k in fg.med %}<tr><td>{% if k in fg.pages %}<a href="{{ prefix }}/fertilizer/{{ k }}/">{{ k }}</a>{% else %}{{ k }}{% endif %}</td><td class="num">{{ fg.med[k] | pxnum }}{% if fg.month_en and fg.src[k] == 'coop' %}*{% endif %} baht</td><td class="num">{{ (fg.med[k] / 2) | pxnum }} baht</td><td class="num">{{ (fg.med[k] * 0.6) | pxnum }} baht</td></tr>{% endfor %}</tbody>
     </table></div>
-    <p class="fine">Median prices on the Tha Bo Agricultural Cooperative price list, updated {{ fg.date_en }}. · <a href="{{ prefix }}/fertilizer/rice/">Work out the whole season per rai</a></p>
+    <p class="fine">{% if fg.month_en %}Bangkok wholesale prices, Office of Agricultural Economics, {{ fg.month_en }}; * Tha Bo co-op retail list, updated {{ fg.date_en }}.{% else %}Median prices on the Tha Bo Agricultural Cooperative price list, updated {{ fg.date_en }}.{% endif %} · <a href="{{ prefix }}/fertilizer/rice/">Work out the whole season per rai</a></p>
     {% endif %}
 
     <h2>Not sure what your soil is?</h2>

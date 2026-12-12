@@ -79,6 +79,8 @@ def blend_table(F):
         if not b:
             continue
         shop = by.get(t)
+        if shop and shop.get('src') != by['46-0-0'].get('src'):
+            shop = None     # compare like with like: a wholesale blend against a wholesale ready-made price only
         rows.append(dict(npk=t, **b, shop=shop['median'] if shop else None,
                          saving=shop['median'] - b['per_bag'] if shop else None))
     saved = [r for r in rows if r['saving'] is not None]
@@ -88,7 +90,15 @@ def blend_table(F):
 def formula_pages(F):
     """Which formulas get their own page: every formula seen at 3 or more brands, plus the straights and rice formulas."""
     keep = {'46-0-0', '16-20-0', '15-15-15', '0-0-60', '21-0-0', '18-46-0', '16-8-8', '13-13-21', '16-16-16', '8-24-24'}
-    return [f for f in F.get('formulas', []) if f['count'] >= 3 or f['npk'] in keep]
+    return [f for f in F.get('formulas', []) if f.get('src') == 'oae' or f['count'] >= 3 or f['npk'] in keep]
+
+
+def src_label(f, lang):
+    """Where a formula's headline price comes from, as a short label."""
+    th = lang == 'th'
+    if f.get('src') == 'oae':
+        return 'ราคาขายส่งกรุงเทพฯ' if th else 'the Bangkok wholesale price'
+    return 'ราคาขายปลีกของสหกรณ์' if th else "the co-op's retail price"
 
 
 def formula_fill(f, F, lang):
@@ -102,17 +112,38 @@ def formula_fill(f, F, lang):
     b = blend((n, p, k), prices, BAG) if f['npk'] not in ('46-0-0', '18-46-0', '0-0-60') else None
     w = (F.get('world') or {}).get(info.get('world', ''))
     gap = f['median'] - w['thb_bag'] if w and w.get('thb_bag') else None
+    imp = next((x for x in (F.get('imports') or {}).values() if x['npk'] == f['npk']), None)
     name = (info.get('th') if th else info.get('en')) or ''
-    if th:
-        lead = f"ปุ๋ยสูตร {f['npk']}{(' (' + name + ')') if name else ''} กระสอบ 50 กก. ราว {f['median']:,} บาท ตามรายการราคาของสหกรณ์"
+    r = f.get('retail')
+    if f.get('src') == 'oae':
+        mon = month_name(f['month'], lang)
+        if th:
+            lead = (f"ปุ๋ยสูตร {f['npk']}{(' (' + name + ')') if name else ''} ราคาขายส่งกรุงเทพฯ {mon} กระสอบ 50 กก. ราว {f['median']:,} บาท"
+                    f" (สำนักงานเศรษฐกิจการเกษตร)")
+            lead += f" เทียบปีก่อน {f['y1']:+.1f}%" if f.get('y1') is not None else ''
+            lead += f" ราคาขายปลีกในรายการของสหกรณ์ท่าบ่อ {r['median']:,} บาท" if r else ''
+        else:
+            lead = (f"A 50 kg bag of {f['npk']}{(' (' + name + ')') if name else ''} sold for about {f['median']:,} baht wholesale in Bangkok"
+                    f" in {mon}, according to the Office of Agricultural Economics")
+            lead += f", {f['y1']:+.1f}% on a year earlier" if f.get('y1') is not None else ''
+            lead += f". On the Tha Bo co-op's retail list it is {r['median']:,} baht." if r else '.'
+    elif th:
+        lead = f"ปุ๋ยสูตร {f['npk']}{(' (' + name + ')') if name else ''} กระสอบ 50 กก. ราว {f['median']:,} บาท ตามรายการราคาขายปลีกของสหกรณ์การเกษตรท่าบ่อ"
         lead += f" ช่วง {f['low']:,}–{f['high']:,} บาท จาก {f['count']} ยี่ห้อ" if f['count'] > 1 else ''
         lead += f" คิดเป็นธาตุอาหาร 1 กก. ราว {f['per_nutrient']:.1f} บาท" if f.get('per_nutrient') else ''
     else:
-        lead = f"A 50 kg bag of {f['npk']}{(' (' + name + ')') if name else ''} costs about {f['median']:,} baht on a Thai farmers' co-op price list"
+        lead = f"A 50 kg bag of {f['npk']}{(' (' + name + ')') if name else ''} costs about {f['median']:,} baht on the Tha Bo farmers' co-op retail price list"
         lead += f", {f['low']:,}–{f['high']:,} baht across {f['count']} brands" if f['count'] > 1 else ''
         lead += f"; that is about {f['per_nutrient']:.1f} baht per kg of nutrient." if f.get('per_nutrient') else '.'
-    return dict(f=f, info=info, name=name, kg=kg, blend=b, world=w, gap=gap, lead=lead,
+    return dict(f=f, info=info, name=name, kg=kg, blend=b, world=w, gap=gap, lead=lead, imp=imp, basis=src_label(f, lang),
                 use=(info.get('use_th') if th else info.get('use_en')))
+
+
+def month_name(d, lang):
+    import datetime
+    m = datetime.date.fromisoformat(d)
+    th_m = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.']
+    return f'{th_m[m.month - 1]} {m.year + 543}' if lang == 'th' else m.strftime('%B %Y')
 
 
 # ---------------------------------------------------------------- rice: fertilizer cost per rai
@@ -171,19 +202,21 @@ def affordability(F, prices):
 def brand_pages(F):
     """One entry per brand on the co-op list (3+ lines): every formula it is listed at, and how far its price sits
     from that formula's median."""
-    med = {f['npk']: f['median'] for f in F.get('formulas', [])}
+    # brands are compared with the co-op's own retail median for the formula, never with a wholesale price
+    med = {f['npk']: (f.get('retail') or {}).get('median') for f in F.get('formulas', [])}
     by = {}
     for f in F.get('formulas', []):
+        r = f.get('retail') or {}
         for i in f['items']:
             slug = i.get('brand_slug')
             if not slug or slug == 'other':
                 continue
-            d = (i['price'] / f['median'] - 1) * 100 if i['size_kg'] == BAG and f['count'] > 1 else None
+            d = (i['price'] / r['median'] - 1) * 100 if i['size_kg'] == BAG and r.get('count', 0) > 1 else None
             b = by.setdefault(slug, dict(en=i['brand'], th=i.get('brand_th') or i['brand'], rows=[], prem=[]))
             if d is not None and not i['flag']:
                 b['prem'].append(d)
             b['rows'].append(dict(npk=f['npk'], price=i['price'], size_kg=i['size_kg'], median=med.get(f['npk']), shop=i['shop'],
-                                  diff=round(d, 1) if d is not None else None, flag=i['flag'], count=f['count']))
+                                  diff=round(d, 1) if d is not None else None, flag=i['flag'], count=r.get('count', 0)))
     out = []
     for slug, b in sorted(by.items()):
         rows = b['rows']
@@ -205,15 +238,22 @@ def faq(F, lang, blendt=None, rice=None, afford=None):
     src_th, src_en = b0.get('name_th', 'สหกรณ์'), (b0.get('name_en') or 'co-op').replace(' Agricultural Cooperative', ' farmers\' co-op')
     out = []
     u = by.get('46-0-0')
-    if u:
+    if u and u.get('src') == 'oae':
+        r = u.get('retail')
         out.append(('ปุ๋ยยูเรีย 46-0-0 ราคากระสอบละเท่าไร' if th else 'How much is a bag of urea (46-0-0) in Thailand?',
-                    (f"ราว {u['median']:,} บาทต่อกระสอบ 50 กก. ตามรายการราคาของ{src_th}" + (f" ({u['low']:,}–{u['high']:,} บาท แล้วแต่ยี่ห้อ)" if u['count'] > 1 else '') if th else
-                     f"About {u['median']:,} baht for a 50 kg bag on the {src_en}'s price list" + (f" ({u['low']:,}–{u['high']:,} baht, by brand)." if u['count'] > 1 else '.'))))
+                    (f"ราคาขายส่งกรุงเทพฯ {month_name(u['month'], lang)} ราว {u['median']:,} บาทต่อกระสอบ 50 กก. (สำนักงานเศรษฐกิจการเกษตร)"
+                     + (f" ราคาขายปลีกในรายการของสหกรณ์ท่าบ่อ {r['median']:,} บาท" if r else '') if th else
+                     f"About {u['median']:,} baht for a 50 kg bag wholesale in Bangkok in {month_name(u['month'], lang)} (Office of Agricultural Economics)."
+                     + (f" On the Tha Bo co-op's retail list it is {r['median']:,} baht." if r else ''))))
+    elif u:
+        out.append(('ปุ๋ยยูเรีย 46-0-0 ราคากระสอบละเท่าไร' if th else 'How much is a bag of urea (46-0-0) in Thailand?',
+                    (f"ราว {u['median']:,} บาทต่อกระสอบ 50 กก. ตามรายการราคาของ{src_th}" if th else
+                     f"About {u['median']:,} baht for a 50 kg bag on the {src_en}'s price list.")))
     a = by.get('16-20-0')
     if a:
         out.append(('ปุ๋ย 16-20-0 ใช้กับอะไร ราคาเท่าไร' if th else 'What is 16-20-0 used for, and what does it cost?',
-                    (f"เป็นปุ๋ยรองพื้นนาข้าวในดินเหนียวตามคำแนะนำของกรมการข้าว อัตรา 25-35 กก./ไร่ ราคาราว {a['median']:,} บาทต่อกระสอบ" if th else
-                     f"It is the Rice Department's recommended basal fertilizer for rice on clay soils, at 25-35 kg per rai. It costs about {a['median']:,} baht a bag.")))
+                    (f"เป็นปุ๋ยรองพื้นนาข้าวในดินเหนียวตามคำแนะนำของกรมการข้าว อัตรา 25-35 กก./ไร่ ราคา{src_label(a, lang)}ราว {a['median']:,} บาทต่อกระสอบ" if th else
+                     f"It is the Rice Department's recommended basal fertilizer for rice on clay soils, at 25-35 kg per rai. It costs about {a['median']:,} baht a bag at {src_label(a, lang)}.")))
     n = (F.get('nutrients') or {}).get('N') or []
     if n:
         out.append(('ปุ๋ยสูตรไหนให้ไนโตรเจนถูกที่สุด' if th else 'Which fertilizer gives the cheapest nitrogen?',

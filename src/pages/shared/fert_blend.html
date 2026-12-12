@@ -6,7 +6,7 @@
     <p class="crumbs"><a href="{{ prefix }}/fertilizer/">{{ 'ราคาปุ๋ย' if th else 'Fertilizer prices' }}</a> › {{ 'ผสมปุ๋ยใช้เอง' if th else 'Blend your own' }}</p>
     <h1>{{ 'ผสมปุ๋ยใช้เอง: สูตรไหนถูกกว่าซื้อสำเร็จ' if th else 'Blend your own fertilizer: when it beats buying the compound' }}</h1>
     {% set best = B.best %}
-    <p class="lead px-lead">{% if th %}ผสมจากแม่ปุ๋ย 3 ชนิด คือ ยูเรีย 46-0-0, DAP 18-46-0 และโพแทส 0-0-60 ทำได้เกือบทุกสูตร ที่ราคาหน้าร้านวันนี้{% if best %} สูตร {{ best.npk }} ผสมเองถูกกว่าซื้อสำเร็จราว {{ best.saving | pxnum }} บาทต่อกระสอบ{% endif %}{% else %}Three straights, urea (46-0-0), DAP (18-46-0) and potash (0-0-60), can make most formulas. At today's shop prices{% if best %}, blending {{ best.npk }} yourself costs about {{ best.saving | pxnum }} baht a bag less than buying it ready-made{% endif %}.{% endif %}</p>
+    <p class="lead px-lead">{% if th %}ผสมจากแม่ปุ๋ย 3 ชนิด คือ ยูเรีย 46-0-0, DAP 18-46-0 และโพแทส 0-0-60 ทำได้เกือบทุกสูตร ที่ราคาขายส่งกรุงเทพฯ ล่าสุด{% if best %} สูตร {{ best.npk }} ผสมเองถูกกว่าซื้อสำเร็จราว {{ best.saving | pxnum }} บาทต่อกระสอบ{% endif %}{% else %}Three straights, urea (46-0-0), DAP (18-46-0) and potash (0-0-60), can make most formulas. At the latest Bangkok wholesale prices{% if best %}, blending {{ best.npk }} yourself costs about {{ best.saving | pxnum }} baht a bag less than buying it ready-made{% endif %}.{% endif %}</p>
     {{ fert_nav(prefix, lang, 'blend') }}
 
     {% if B.rows %}
@@ -19,7 +19,7 @@
         <td class="num"><b>{{ r.per_bag | pxnum }}</b></td><td class="num">{{ r.shop | pxnum if r.shop else '–' }}</td>
         <td class="num">{% if r.saving is not none %}{{ ('−' if r.saving > 0 else '+') }}{{ (r.saving | abs) | pxnum }}{% endif %}</td></tr>{% endfor %}</tbody>
     </table></div>
-    <p class="fine">{% if th %}กิโลกรัมของแม่ปุ๋ยต่อปุ๋ยผสม 50 กก. ราคาแม่ปุ๋ยตามราคากลางหน้าร้าน: ยูเรีย {{ B.prices['46-0-0'] | pxnum }} DAP {{ B.prices['18-46-0'] | pxnum }} โพแทส {{ B.prices['0-0-60'] | pxnum }} บาท/กระสอบ ยังไม่รวมค่าแรงผสมและสารตัวเติม{% else %}Kg of each straight per 50 kg of blend. Straights at median shop prices: urea {{ B.prices['46-0-0'] | pxnum }}, DAP {{ B.prices['18-46-0'] | pxnum }}, potash {{ B.prices['0-0-60'] | pxnum }} baht a bag. Mixing labour and filler not included.{% endif %}</p>
+    <p class="fine">{% if th %}กิโลกรัมของแม่ปุ๋ยต่อปุ๋ยผสม 50 กก. ราคาแม่ปุ๋ยและสูตรสำเร็จเป็นราคาขายส่งกรุงเทพฯ เดือนเดียวกัน (สำนักงานเศรษฐกิจการเกษตร): ยูเรีย {{ B.prices['46-0-0'] | pxnum }} DAP {{ B.prices['18-46-0'] | pxnum }} โพแทส {{ B.prices['0-0-60'] | pxnum }} บาท/กระสอบ ยังไม่รวมค่าแรงผสมและสารตัวเติม{% else %}Kg of each straight per 50 kg of blend. Straights and ready-made formulas at the same month's Bangkok wholesale prices (Office of Agricultural Economics): urea {{ B.prices['46-0-0'] | pxnum }}, DAP {{ B.prices['18-46-0'] | pxnum }}, potash {{ B.prices['0-0-60'] | pxnum }} baht a bag. Mixing labour and filler not included.{% endif %}</p>
     {% else %}
     <p>{% if th %}ตอนนี้รายการราคาของสหกรณ์ท่าบ่อไม่มีราคา DAP 18-46-0 จึงคำนวณตารางเทียบไม่ได้ ใส่ราคาที่คุณซื้อได้ในเครื่องคำนวณด้านล่าง{% else %}The Tha Bo co-op list has no DAP (18-46-0) price right now, so there is no comparison table. Enter the prices you pay in the calculator below.{% endif %}</p>
     {% endif %}

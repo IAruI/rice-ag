@@ -88,8 +88,8 @@ assert wf['date'] == '2026-12-01' and wf['usd'] == 138.0 and wf['ath'][1] == 138
 assert wf['m1'] == round((138 / 137 - 1) * 100, 1) and wf['years'][0]['year'] == 2026 and 'chg' in wf['years'][0] and wf['thai']['npk'] == '46-0-0'
 print('world page tests ok')
 
-# brand pages come from the co-op brands (3+ lines), never the "other brand" bucket
-Fb = {'formulas': [dict(npk=k, median=1000, count=2, items=[dict(brand='Rabbit', brand_th='ตรากระต่าย', brand_slug='rabbit', price=990, size_kg=50, flag=False, shop='Tha Bo co-op'),
+# brand pages come from the co-op brands (3+ lines), never the "other brand" bucket, compared with the co-op's own retail median
+Fb = {'formulas': [dict(npk=k, median=1000, count=2, retail=dict(median=1000, low=990, high=1010, count=2), items=[dict(brand='Rabbit', brand_th='ตรากระต่าย', brand_slug='rabbit', price=990, size_kg=50, flag=False, shop='Tha Bo co-op'),
                                                          dict(brand='Other brand', brand_th='ยี่ห้ออื่น', brand_slug='other', price=1010, size_kg=50, flag=False, shop='Tha Bo co-op')])
                    for k in ('46-0-0', '16-20-0', '15-15-15')]}
 bp = P.brand_pages(Fb)

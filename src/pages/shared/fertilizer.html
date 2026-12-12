@@ -1,12 +1,12 @@
 {% from '_px.html' import hub_links, fert_nav %}
-{% from '_fl.html' import basis_note, dit_table, sources %}
+{% from '_fl.html' import basis_note, dit_table, sources, fsrc %}
 {% set th = lang == 'th' %}
 {% set F = fert %}
 {% set NAME = {
   '46-0-0': ('Urea', 'ยูเรีย'), '21-0-0': ('Ammonium sulfate', 'แอมโมเนียมซัลเฟต'), '0-0-60': ('Potash (potassium chloride)', 'โพแทสเซียมคลอไรด์'),
   '0-0-50': ('Potassium sulfate', 'โพแทสเซียมซัลเฟต'), '18-46-0': ('DAP', 'ไดแอมโมเนียมฟอสเฟต (DAP)'), '15-0-0': ('Calcium nitrate', 'แคลเซียมไนเตรต'),
   '16-20-0': ('Rice starter (ammonium phosphate)', 'สูตรรองพื้นนาข้าว'), '15-15-15': ('Balanced NPK', 'สูตรเสมอ'), '16-16-16': ('Balanced NPK', 'สูตรเสมอ'),
-  '16-8-8': ('Rice top-dressing', 'สูตรแต่งหน้าข้าว'), '13-13-21': ('High-potash NPK', 'สูตรเร่งผล')} %}
+  '16-8-8': ('Rice top-dressing', 'สูตรแต่งหน้าข้าว'), '16-16-8': ('Rice basal, sandy soil', 'รองพื้นนาข้าว ดินทราย'), '13-13-21': ('High-potash NPK', 'สูตรเร่งผล')} %}
 {% macro fname(k) %}{% if k in NAME %}{{ NAME[k][1] if th else NAME[k][0] }}{% endif %}{% endmacro %}
 {% macro brand(i) %}{{ (i.brand_th or i.brand) if th else i.brand }}{% endmacro %}
 {% macro mdate(d) %}{{ d | pxdate(lang) }}{% endmacro %}
@@ -22,7 +22,7 @@
       <a href="#nutrient-cost">{{ 'ธาตุอาหารถูกที่สุด' if th else 'Cheapest nutrient' }}</a> · <a href="#fert-calc">{{ 'คำนวณความคุ้ม' if th else 'Bag calculator' }}</a> ·
       <a href="#sources">{{ 'แหล่งข้อมูล' if th else 'Sources' }}</a> ·
       <a href="#all-prices">{{ 'ทุกสูตร' if th else 'All formulas' }}</a> · <a href="#world">{{ 'ราคาโลก' if th else 'World prices' }}</a> ·
-      <a href="#parity">{{ 'ต้นทุนนำเข้า' if th else 'Import cost' }}</a> · <a href="#season">{{ 'เดือนไหนถูก' if th else 'Cheapest month' }}</a> ·
+      <a href="#imports">{{ 'ต้นทุนนำเข้า' if th else 'Import cost' }}</a> · <a href="#season">{{ 'เดือนไหนถูก' if th else 'Cheapest month' }}</a> ·
       <a href="#brands">{{ 'ยี่ห้อ' if th else 'Brands' }}</a> · <a href="#faq">{{ 'คำถาม' if th else 'Questions' }}</a></p>
 
     <ul class="px-kg" aria-label="{{ 'ราคาปุ๋ยสูตรหลักต่อกระสอบ' if th else 'Main formulas, price per bag' }}">
@@ -30,11 +30,12 @@
       <li class="card px-kgc">
         <span class="px-kgn"><a href="{{ prefix }}/fertilizer/{{ f.npk }}/">{{ f.npk }}</a>{% if f.npk in NAME %} <small>{{ fname(f.npk) }}</small>{% endif %}</span>
         <span class="px-kgv"><b>{{ f.median | pxnum }}</b> {{ 'บาท/กระสอบ' if th else 'baht/bag' }}</span>
-        <span class="px-kgs">{% if f.count > 1 %}{% if f.low != f.high %}{{ f.low | pxnum }}–{{ f.high | pxnum }} · {% endif %}{{ f.count }} {{ 'ยี่ห้อ' if th else 'brands' }}{% else %}1 {{ 'ยี่ห้อ' if th else 'brand' }}{% endif %} · {{ 'กก.ละ' if th else 'per kg' }} {{ '%.2f' % f.per_kg }}</span>
+        <span class="px-kgs">{{ fsrc(f, lang) }}{% if f.y1 is not none %} · {{ 'เทียบปีก่อน' if th else 'year' }} {{ f.y1 | pxpct }}{% endif %}</span>
+        {% if f.retail %}<span class="px-kgs">{{ 'ปลีก สหกรณ์ท่าบ่อ' if th else 'Co-op retail' }} {% if f.retail.count > 1 and f.retail.low != f.retail.high %}{{ f.retail.low | pxnum }}–{{ f.retail.high | pxnum }}{% else %}{{ f.retail.median | pxnum }}{% endif %}</span>{% endif %}
       </li>
       {% endfor %}
     </ul>
-    <p class="fine">{{ 'กระสอบ 50 กก. ราคากลาง (มัธยฐาน) ของทุกยี่ห้อในรายการราคาสหกรณ์' if th else '50 kg bags. The middle (median) price across the brands on the co-op list.' }}</p>
+    <p class="fine">{% if F.national %}{% if th %}กระสอบ 50 กก. ราคาหลักคือราคาขายส่งกรุงเทพฯ ของสำนักงานเศรษฐกิจการเกษตร (หาร 20 จากราคาต่อตัน) ราคาที่ชาวนาจ่ายที่ร้านสูงกว่า{% if F.retail_gap %} ในรายการของสหกรณ์ท่าบ่อสูงกว่าโดยเฉลี่ย {{ F.retail_gap }}%{% endif %}{% else %}50 kg bags. The main price is the Office of Agricultural Economics' Bangkok wholesale price (its baht per tonne divided by 20). Farmers pay more at the shop{% if F.retail_gap %}: on the Tha Bo co-op's list, {{ F.retail_gap }}% more on average{% endif %}.{% endif %}{% else %}{{ 'กระสอบ 50 กก. ราคากลาง (มัธยฐาน) ของทุกยี่ห้อในรายการราคาสหกรณ์' if th else '50 kg bags. The middle (median) price across the brands on the co-op list.' }}{% endif %}</p>
 
     {% if F.local %}{% set L = F.local %}
     <h2 id="sources">{{ 'ราคาเหล่านี้มาจากไหน' if th else 'Where these prices come from' }}</h2>
@@ -50,7 +51,7 @@
     <div class="card px-verdict">
       <h2>{{ 'ต้องขายข้าวเปลือกกี่กิโลเพื่อซื้อยูเรีย 1 กระสอบ' if th else 'How much paddy buys a bag of urea' }}</h2>
       <p class="fert-big"><b>{{ F.paddy.kg_per_urea_bag }}</b> {{ 'กก.' if th else 'kg' }}</p>
-      <p>{% if th %}ยูเรีย 46-0-0 กระสอบละ {{ F.urea.median | pxnum }} บาท หารด้วยราคาข้าวเปลือกเจ้า {{ '%.2f' % F.paddy.baht_per_kg }} บาท/กก. ยิ่งตัวเลขนี้สูง ชาวนายิ่งต้องใช้ข้าวมากขึ้นเพื่อซื้อปุ๋ย{% else %}Urea 46-0-0 at {{ F.urea.median | pxnum }} baht a bag, divided by white paddy at {{ '%.2f' % F.paddy.baht_per_kg }} baht/kg. The higher this number, the more rice a farmer gives up for the same fertilizer.{% endif %}
+      <p>{% if th %}ยูเรีย 46-0-0 กระสอบละ {{ F.urea.median | pxnum }} บาท ({{ fsrc(F.urea, lang) }}) หารด้วยราคาข้าวเปลือกเจ้า {{ '%.2f' % F.paddy.baht_per_kg }} บาท/กก. ยิ่งตัวเลขนี้สูง ชาวนายิ่งต้องใช้ข้าวมากขึ้นเพื่อซื้อปุ๋ย{% else %}Urea 46-0-0 at {{ F.urea.median | pxnum }} baht a bag ({{ fsrc(F.urea, lang) }}), divided by white paddy at {{ '%.2f' % F.paddy.baht_per_kg }} baht/kg. The higher this number, the more rice a farmer gives up for the same fertilizer.{% endif %}
         <a href="{{ prefix }}/prices/thailand-paddy/">{{ 'ราคาข้าวเปลือกวันนี้' if th else "Today's paddy prices" }} →</a></p>
       {% if charts.paddy_bag %}
       <p class="fine">{{ 'ย้อนหลัง: ใช้ราคายูเรียโลก (ยังไม่รวมค่าขนส่งและกำไรร้านค้า) เทียบกับราคาข้าวเปลือกเฉลี่ยรายเดือน จึงต่ำกว่าตัวเลขหน้าร้าน แต่ใช้ดูแนวโน้มได้' if th else 'History uses the world urea price (before freight and shop margins) against the monthly average paddy price, so it sits below the shop figure, but shows the trend.' }}</p>
@@ -70,7 +71,7 @@
     {% endif %}
 
     <h2 id="nutrient-cost">{{ 'ซื้อธาตุอาหารจากสูตรไหนถูกที่สุด' if th else 'Which fertilizer gives the cheapest nutrient' }}</h2>
-    <p>{{ 'พืชต้องการธาตุอาหาร ไม่ใช่น้ำหนักกระสอบ ตารางนี้คิดราคาต่อธาตุอาหาร 1 กก. จากราคากลางหน้าร้าน' if th else 'Crops need nutrients, not bag weight. This compares the price of 1 kg of each nutrient, from the median shop prices.' }}</p>
+    <p>{% if F.national %}{{ 'พืชต้องการธาตุอาหาร ไม่ใช่น้ำหนักกระสอบ ตารางนี้คิดราคาต่อธาตุอาหาร 1 กก. จากราคาขายส่งกรุงเทพฯ ของ สศก. เดือนเดียวกันทุกสูตร' if th else 'Crops need nutrients, not bag weight. This compares the price of 1 kg of each nutrient, all from the same month of OAE Bangkok wholesale prices.' }}{% else %}{{ 'พืชต้องการธาตุอาหาร ไม่ใช่น้ำหนักกระสอบ ตารางนี้คิดราคาต่อธาตุอาหาร 1 กก. จากราคากลางหน้าร้าน' if th else 'Crops need nutrients, not bag weight. This compares the price of 1 kg of each nutrient, from the median shop prices.' }}{% endif %}</p>
     <div class="fert-nut">
       {% for key, label in [('N', ('ไนโตรเจน (N)' if th else 'Nitrogen (N)')), ('P', ('ฟอสฟอรัส (P₂O₅)' if th else 'Phosphate (P₂O₅)')), ('K', ('โพแทสเซียม (K₂O)' if th else 'Potash (K₂O)'))] %}
       {% if F.nutrients[key] %}
@@ -113,15 +114,16 @@
     </div>
 
     <h2 id="all-prices">{{ 'ราคาปุ๋ยทุกสูตรที่พบ' if th else 'Every formula we found' }}</h2>
-    <p class="fine">{{ 'ราคาต่อกระสอบ 50 กก. เว้นแต่ระบุ ⚠ คือราคาที่ต่างจากราคากลางของสูตรเดียวกันมาก อาจอ่านป้ายผิดหรือเป็นสินค้าพิเศษ จึงไม่นำมาคิดราคากลาง' if th else 'Per 50 kg bag unless marked. ⚠ marks a price far from the same formula\'s median: possibly a misread board or a special product, so it is left out of the median.' }}</p>
+    <p class="fine">{% if F.national %}{{ 'สูตรหลัก 8 สูตรใช้ราคาขายส่งกรุงเทพฯ ของ สศก. สูตรอื่นใช้ราคาขายปลีกของสหกรณ์ท่าบ่อ ' if th else 'The 8 main formulas are priced at OAE Bangkok wholesale; the others at the Tha Bo co-op\'s retail prices. ' }}{% endif %}{{ 'ราคาต่อกระสอบ 50 กก. เว้นแต่ระบุ ⚠ คือราคาที่ต่างจากราคากลางของสูตรเดียวกันมาก อาจอ่านป้ายผิดหรือเป็นสินค้าพิเศษ จึงไม่นำมาคิดราคากลาง' if th else 'Per 50 kg bag unless marked. ⚠ marks a price far from the same formula\'s median: possibly a misread board or a special product, so it is left out of the median.' }}</p>
     <div class="table-scroll" tabindex="0" role="region" aria-label="{{ 'ตารางราคาปุ๋ย' if th else 'Fertilizer price table' }}"><table class="px-table fert-table">
-      <thead><tr><th scope="col">{{ 'สูตร' if th else 'Formula' }}</th><th scope="col" class="num">{{ 'ราคากลาง' if th else 'Median' }}</th><th scope="col" class="num">{{ 'ต่ำสุด–สูงสุด' if th else 'Range' }}</th>
+      <thead><tr><th scope="col">{{ 'สูตร' if th else 'Formula' }}</th><th scope="col" class="num">{{ 'ราคา' if th else 'Price' }}</th><th scope="col">{{ 'แหล่ง' if th else 'Source' }}</th><th scope="col" class="num">{{ 'ปลีก สหกรณ์ (ต่ำสุด–สูงสุด)' if th else 'Co-op retail (range)' }}</th>
         <th scope="col" class="num">{{ 'บาท/กก. ธาตุอาหาร' if th else 'Baht/kg nutrient' }}</th><th scope="col">{{ 'ยี่ห้อและราคา' if th else 'Brands and prices' }}</th></tr></thead>
       <tbody>
       {% for f in F.formulas %}
       <tr><th scope="row">{% if f.npk in fpage_keys %}<a href="{{ prefix }}/fertilizer/{{ f.npk }}/">{{ f.npk }}</a>{% else %}{{ f.npk }}{% endif %}{% if f.npk in NAME %}<br><small>{{ fname(f.npk) }}</small>{% endif %}</th>
         <td class="num">{{ f.median | pxnum }}</td>
-        <td class="num">{% if f.count > 1 and f.low != f.high %}{{ f.low | pxnum }}–{{ f.high | pxnum }}{% endif %}</td>
+        <td class="fine">{{ fsrc(f, lang) }}</td>
+        <td class="num">{% set r = f.retail %}{% if r %}{% if r.count > 1 and r.low != r.high %}{{ r.low | pxnum }}–{{ r.high | pxnum }}{% else %}{{ r.median | pxnum }}{% endif %}{% endif %}</td>
         <td class="num">{{ '%.1f' % f.per_nutrient if f.per_nutrient else '' }}</td>
         <td class="fert-brands">{% for i in f['items'] %}<span{% if i.flag %} class="fert-flag" title="{{ 'ต่างจากราคากลางมาก' if th else 'Far from the median' }}"{% endif %}>{{ brand(i) }} {{ i.price | pxnum }}{% if i.size_kg != 50 %} ({{ i.size_kg }} {{ 'กก.' if th else 'kg' }}){% endif %}{% if i.flag %} ⚠{% endif %}</span>{% if not loop.last %} · {% endif %}{% endfor %}</td></tr>
       {% endfor %}
@@ -167,6 +169,17 @@
           <a href="https://www.tradingview.com/symbols/CBOT-UFV1!/" rel="noopener">{{ 'ยูเรีย FOB อ่าวสหรัฐฯ' if th else 'Urea FOB US Gulf' }} (TradingView)</a></p>
       </div>
     </div>
+    {% endif %}
+
+    {% if F.imports %}
+    <h2 id="imports">{{ 'ต้นทุนนำเข้าจริง (กระทรวงพาณิชย์)' if th else 'Actual import cost (Ministry of Commerce)' }}</h2>
+    <div class="table-scroll" tabindex="0" role="region" aria-label="{{ 'ต้นทุนนำเข้า' if th else 'Import cost' }}"><table class="px-table">
+      <thead><tr><th scope="col">{{ 'ปุ๋ย' if th else 'Product' }}</th><th scope="col">{{ 'เดือน' if th else 'Month' }}</th><th scope="col" class="num">{{ 'นำเข้า (ตัน)' if th else 'Imported (t)' }}</th><th scope="col" class="num">{{ 'บาท/ตัน ถึงท่าเรือ' if th else 'Landed baht/t' }}</th><th scope="col" class="num">{{ 'บาท/50 กก.' if th else 'Baht/50 kg' }}</th><th scope="col" class="num">{{ 'ราคาขายส่ง กทม.' if th else 'Bangkok wholesale' }}</th><th scope="col" class="num">{{ 'เทียบปีก่อน' if th else 'vs a year earlier' }}</th></tr></thead>
+      <tbody>{% for k in ['urea', 'kcl', 'as'] if k in F.imports %}{% set x = F.imports[k] %}{% set w = (F.formulas | selectattr('npk', 'equalto', x.npk) | first) %}
+        <tr><th scope="row">{{ x.npk }} {{ fname(x.npk) }}</th><td>{{ x.month | pxmonth(lang) }}</td><td class="num">{{ x.t | pxnum }}</td><td class="num">{{ x.thb_t | pxnum }}</td><td class="num"><b>{{ x.bag | pxnum }}</b></td>
+          <td class="num">{% if w and w.src == 'oae' %}{{ w.median | pxnum }}{% endif %}</td><td class="num">{{ x.y1 | pxpct if x.y1 is not none else '' }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+    <p class="fine">{% if th %}มูลค่านำเข้า (CIF ถึงท่าเรือไทย) หารด้วยปริมาณ ตามพิกัดศุลกากร 3102.10 (ยูเรีย) 3104.20 (โพแทสเซียมคลอไรด์) 3102.21 (แอมโมเนียมซัลเฟต) รวม 10 ประเทศต้นทางหลัก ส่วนต่างถึงราคาขายส่งคือค่าบรรจุ ขนส่ง และกำไรของผู้นำเข้า DAP ไม่แสดงเพราะพิกัดของ DAP มีเฉพาะสินค้าพิเศษปริมาณน้อย{% else %}Import value (CIF, landed at a Thai port) divided by tonnes, for HS 3102.10 (urea), 3104.20 (potassium chloride) and 3102.21 (ammonium sulfate), top 10 source countries. The gap to the wholesale price is bagging, transport and the importer's margin. DAP is left out: its HS code carries only small specialty shipments.{% endif %} · <a href="https://tradereport.moc.go.th/opendata/importharmonizecountries" rel="noopener">{{ 'ที่มา' if th else 'Source' }}</a></p>
     {% endif %}
 
     {% if F.world.urea is defined %}

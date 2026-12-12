@@ -39,9 +39,9 @@ jobs:
       - name: Build weekly brief (pulls NOAA El Niño index)
         continue-on-error: true   # a brief problem must never stop the price update
         run: python3 tests/test_brief.py && python3 pipeline/brief.py
-      - name: Fertilizer prices (World Bank, Tha Bo co-op; DIT only while the Saturday check finds a fresh list)
+      - name: Fertilizer prices (OAE wholesale, Commerce Ministry imports, Tha Bo co-op, World Bank; DIT only while the Saturday check finds a fresh list)
         continue-on-error: true   # a fertilizer problem must never stop the price update
-        run: python3 tests/test_fertilizer.py && python3 tests/test_fert_local.py && python3 tests/test_dit_weekly.py && python3 pipeline/fertilizer.py
+        run: python3 tests/test_fertilizer.py && python3 tests/test_fert_local.py && python3 tests/test_fert_sources.py && python3 tests/test_dit_weekly.py && python3 pipeline/fertilizer.py
       - name: Commit (Cloudflare Pages rebuilds the site on push)
         run: |
           git config user.name "rice.ag price bot"
