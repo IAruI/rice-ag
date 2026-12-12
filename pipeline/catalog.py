@@ -38,6 +38,10 @@ SOURCES = {
     'usda': {'name': 'USDA Economic Research Service, Rice Yearbook', 'url': 'https://www.ers.usda.gov/data-products/rice-yearbook',
              'freq': 'yearly file of monthly prices (older history only)', 'terms': 'US government data, public domain.',
              'sched_en': 'once a year; used only for older history', 'sched_th': 'ปีละครั้ง ใช้เฉพาะข้อมูลย้อนหลัง'},
+    'ers': {'name': 'USDA Economic Research Service, Rice Outlook monthly tables (Table 10; Thai quotes from the Creed Rice Market Report)',
+            'url': 'https://www.ers.usda.gov/topics/crops/rice/market-outlook',
+            'freq': 'monthly', 'terms': 'US government data, public domain.',
+            'sched_en': 'monthly, mid-month', 'sched_th': 'เดือนละครั้ง กลางเดือน'},
     'vfa': {'name': 'Vietnam Food Association (Hiệp hội Lương thực Việt Nam), quotes credited to Oryza',
             'url': 'https://vietfood.org.vn/thi-truong/gia-xuat-khau/',
             'freq': 'most working days', 'terms': 'Public price table; credited and linked.',
@@ -116,8 +120,10 @@ SERIES = {
     'vn_25': dict(en='Viet Nam white rice 25%', th='เวียดนาม ข้าวขาว 25%', origin='VN', basis=MILLED, market=FOB,
                   **{'from': [('vfa', 'vn:25-tam'), ('fao', 'm:7a599acb-be8e-4ae2-8bd3-c1e7370c6ced'),
                               ('usda', 'vietnam:25-percent-broken')]}),
-    # Thai 15%, Pakistan parboiled 5% and India Pusa basmati were dropped in Dec 2026: their only source (USDA's
-    # yearly file) was months old and no official source updates them at least monthly.
+    'th_15': dict(en='Thai white rice 15%', th='ไทย ข้าวขาว 15%', origin='TH', basis=MILLED, market=FOB,
+                  **{'from': [('ers', 'q:15-brokens'), ('usda', 'thailand:15-percent-broken')]}),
+    # Pakistan parboiled 5% and India Pusa basmati were dropped in Dec 2026: their only source (USDA's yearly file)
+    # was months old and no official source updates them at least monthly.
     'in_pb5': dict(en='India parboiled 5%', th='อินเดีย ข้าวนึ่ง 5%', origin='IN', basis=MILLED, market=FOB,
                    **{'from': [('vfa', 'in:gao-do-5-stxd'), ('usda', 'india:5-percent-parboiled')]}),
     'vn_jas': dict(en='Viet Nam jasmine', th='เวียดนาม ข้าวหอมจัสมิน', origin='VN', basis=MILLED, market=FOB,
@@ -147,9 +153,9 @@ GROUPS = [
      'desc_th': 'ราคาส่งออก FOB ข้าวสาร ดอลลาร์สหรัฐต่อตัน',
      'series': ['th_5', 'vn_5', 'in_5', 'us_lg', 'pk_5', 'uy_5', 'pk_basmati', 'th_hm']},
     {'id': 'more', 'en': 'More grades by origin', 'th': 'ข้าวชนิดอื่นตามประเทศ',
-     'desc_en': 'FOB export quotes, USD per tonne. 25% grades are FAO monthly data; India parboiled and Viet Nam jasmine are from the Vietnam Food Association, most working days.',
-     'desc_th': 'ราคาส่งออก FOB ดอลลาร์สหรัฐต่อตัน ข้าว 25% เป็นข้อมูลรายเดือนจาก FAO ข้าวนึ่งอินเดียและหอมจัสมินเวียดนามจากสมาคมอาหารเวียดนาม เกือบทุกวันทำการ',
-     'series': ['in_25', 'vn_25', 'pk_25', 'in_pb5', 'vn_jas']},
+     'desc_en': 'FOB export quotes, USD per tonne. India and Pakistan 25% are FAO monthly data; Viet Nam grades and India parboiled are from the Vietnam Food Association, most working days; Thai 15% is USDA monthly data.',
+     'desc_th': 'ราคาส่งออก FOB ดอลลาร์สหรัฐต่อตัน ข้าว 25% อินเดียและปากีสถานเป็นข้อมูลรายเดือนจาก FAO ข้าวเวียดนามและข้าวนึ่งอินเดียจากสมาคมอาหารเวียดนาม เกือบทุกวันทำการ ข้าวไทย 15% เป็นข้อมูลรายเดือนจาก USDA',
+     'series': ['in_25', 'vn_25', 'pk_25', 'th_15', 'in_pb5', 'vn_jas']},
     {'id': 'thai', 'en': 'Thai export grades', 'th': 'ราคาส่งออกข้าวไทยตามชนิด',
      'desc_en': 'TREA FOB Bangkok quotes for milled rice, USD per tonne.',
      'desc_th': 'ราคาส่งออก FOB กรุงเทพฯ จากสมาคมผู้ส่งออกข้าวไทย ดอลลาร์สหรัฐต่อตัน',

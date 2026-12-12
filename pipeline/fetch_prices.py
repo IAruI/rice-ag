@@ -322,6 +322,57 @@ def fetch_usda(store, backfill):
     return sum(merge(store, sid, pts) for sid, pts in by.items())
 
 
+# ---------------------------------------------------------------- USDA ERS Rice Outlook (monthly)
+# Each month's Rice Outlook comes with an Excel file of tables. Table 10 has monthly FOB quotes for the US, Thailand and
+# Viet Nam, including Thai 15% brokens, which no other official source updates monthly. The newest report is found
+# through the ERS publications API, then its "rice-outlook-monthly-tables" file.
+ERS = 'https://www.ers.usda.gov'
+MON3 = {m: i + 1 for i, m in enumerate(['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'])}
+
+
+def parse_ers_quotes(rows):
+    """{column slug: [(iso month, USD/t)]} from Table 10's rows (lists of cell values)."""
+    head = next((i for i, r in enumerate(rows) if any(isinstance(c, str) and re.fullmatch(r'15%\s*brokens', c.strip()) for c in r)), None)
+    if head is None:
+        raise ValueError('ERS price-quotes table: no "15% brokens" column (layout changed?)')
+    cols = {j: slug(re.sub(r'\s+', ' ', c.strip())) for j, c in enumerate(rows[head]) if j and isinstance(c, str) and c.strip()}
+    out = {}
+    for r in rows[head + 1:]:
+        m = re.fullmatch(r'([A-Za-z]{3})[a-z]*\.?\s+(\d{4})', str(r[0] or '').strip())
+        if not m or m.group(1).lower() not in MON3:
+            continue    # market-year averages and notes
+        d = f'{m.group(2)}-{MON3[m.group(1).lower()]:02d}-01'
+        for j, k in cols.items():
+            v = r[j] if j < len(r) else None
+            if isinstance(v, (int, float)):
+                out.setdefault(k, []).append((d, sane_usd(v, 150, 3000)))
+    t15, t25 = dict(out.get('15-brokens', [])), dict(out.get('25-brokens', []))
+    last = max(t15) if t15 else None
+    if not last or last not in t25 or not 0.95 <= t15[last] / t25[last] <= 1.2:
+        raise ValueError(f'ERS Thai 15% vs 25% do not fit ({last}: {t15.get(last)} vs {t25.get(last)}); columns may have moved')
+    return out
+
+
+def fetch_ers(store, backfill):
+    rows = get(f'{ERS}/api/publications/v1.0', params={'series': 'RCS'}).json().get('rows') or []
+    rows = [r for r in rows if str(r.get('title', '')).startswith('Rice Outlook') and r.get('url')]
+    if not rows:
+        raise ValueError('no Rice Outlook reports in the ERS publications API')
+    pub = max(rows, key=lambda r: r.get('releaseDate', ''))
+    page = get(requests.compat.urljoin(ERS, pub['url'])).text
+    m = re.search(r'href="([^"]*rice-outlook-monthly-tables[^"]*\.xlsx[^"]*)"', page)
+    if not m:
+        raise ValueError(f"no monthly tables file on {pub['url']} ({pub.get('title')})")
+    import openpyxl
+    wb = openpyxl.load_workbook(io.BytesIO(get(requests.compat.urljoin(ERS, m.group(1).replace('&amp;', '&'))).content),
+                                read_only=True, data_only=True)
+    ws = next((w for w in wb.worksheets if 'price quotes' in str(next(w.iter_rows(max_row=1, values_only=True))[0] or '').lower()), None)
+    if ws is None:
+        raise ValueError('no "price quotes" sheet in the Rice Outlook tables')
+    q = parse_ers_quotes([list(r) for r in ws.iter_rows(values_only=True)])
+    return sum(merge(store, f'q:{k}', pts) for k, pts in q.items())
+
+
 # ---------------------------------------------------------------- FX (ECB via frankfurter)
 FX_FROM = 1999  # first year of ECB THB reference rates; needed to show older Thai export prices in baht
 
@@ -451,7 +502,7 @@ def fetch_vfa(store, backfill):
     return added
 
 
-FETCHERS = {'trea': fetch_trea, 'fao': fetch_fao, 'wb': fetch_wb, 'usda': fetch_usda, 'dit': fetch_dit, 'vfa': fetch_vfa,
+FETCHERS = {'trea': fetch_trea, 'fao': fetch_fao, 'wb': fetch_wb, 'usda': fetch_usda, 'dit': fetch_dit, 'vfa': fetch_vfa, 'ers': fetch_ers,
             'fx': fetch_fx}
 
 
@@ -485,8 +536,10 @@ def fx_lookup(fx_store):
 
 
 # A series whose newest price is older than this is left off the site (Dec 2026 rule: show only data that is updated at
-# least monthly). 75 days covers a monthly source that publishes the previous month's average a few weeks late.
-STALE_DAYS = 75
+# least monthly). Daily and weekly sources get a month plus two weeks; monthly sources date each figure on the 1st and
+# publish it weeks later, so their newest figure is routinely ~70 days old just before the next release.
+STALE_DAYS = {'trea': 45, 'dit': 45, 'vfa': 45}
+STALE_MONTHLY = 90
 
 
 def assemble(stores, today=None):
@@ -517,8 +570,9 @@ def assemble(stores, today=None):
         if not merged:
             continue
         ds = sorted(merged)
-        if (today - dt.date.fromisoformat(ds[-1])).days > STALE_DAYS:
-            stale.append((sid, ds[-1]))
+        limit = STALE_DAYS.get(used[0], STALE_MONTHLY)    # the newest prices always come from the first source used
+        if (today - dt.date.fromisoformat(ds[-1])).days > limit:
+            stale.append((sid, ds[-1], limit))
             continue
         rec = {k: meta[k] for k in ('en', 'th', 'origin', 'basis', 'market', 'note_en', 'note_th') if k in meta}
         rec['src'] = sorted(set(used), key=used.index)
@@ -542,15 +596,15 @@ def assemble(stores, today=None):
     data = {'generated': dt.datetime.utcnow().replace(microsecond=0).isoformat() + 'Z',
             'groups': [dict(g, series=[x for x in g['series'] if x in series_out]) for g in GROUPS],
             'series': series_out, 'sources': sources_out,
-            'stale': {sid: last for sid, last in stale},
+            'stale': {sid: last for sid, last, _ in stale},
             'fx': {'date': max(fx), 'usd_thb': fx[max(fx)]} if fx else None}
     (OUT / 'prices.json').write_text(json.dumps(data, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
     with open(OUT / 'prices.csv', 'w', newline='', encoding='utf-8') as f:
         w = csv.writer(f)
         w.writerow(['date', 'series_id', 'series', 'usd_per_tonne'])
         w.writerows(sorted(csv_rows))
-    for sid, last in stale:
-        print(f'  hidden: {sid} (newest price {last}, older than {STALE_DAYS} days)')
+    for sid, last, limit in stale:
+        print(f'  hidden: {sid} (newest price {last}, older than {limit} days)')
     return len(series_out), len(csv_rows)
 
 

@@ -22,7 +22,7 @@
   };
   var STALE_DAYS = 120;  // same as pricepages.STALE_DAYS
   var DAY = 864e5;
-  var SRCNAME = { trea: 'TREA', fao: 'FAO', wb: 'World Bank', usda: 'USDA', dit: TH ? 'กรมการค้าภายใน' : 'DIT', vfa: TH ? 'สมาคมอาหารเวียดนาม (VFA)' : 'VFA', fx: 'ECB' };
+  var SRCNAME = { trea: 'TREA', fao: 'FAO', wb: 'World Bank', usda: 'USDA', dit: TH ? 'กรมการค้าภายใน' : 'DIT', vfa: TH ? 'สมาคมอาหารเวียดนาม (VFA)' : 'VFA', ers: 'USDA Rice Outlook', fx: 'ECB' };
   var DEFAULT_ON = { origins: ['th_5', 'vn_5', 'in_5', 'us_lg', 'pk_5', 'uy_5'], more: ['in_25', 'vn_25', 'pk_25', 'vn_jas'], thai: ['th_5', 'th_jas', 'th_glu', 'th_hm'], domestic: ['dit_paddy', 'dit_paddy_hm', 'dit_paddy_glu', 'dit_w5'] };
   var root = document.getElementById('prices-app');
   if (!root) return;
@@ -209,13 +209,13 @@
       var s = S[id]; if (!s || !s.srclast) return;
       Object.keys(s.srclast).forEach(function (k) { last[k] = Math.max(last[k] || 0, s.srclast[k]); });
     });
-    var keys = ['trea', 'dit', 'vfa', 'fao', 'usda', 'wb'].filter(function (k) { return last[k]; });
+    var keys = ['trea', 'dit', 'vfa', 'fao', 'ers', 'usda', 'wb'].filter(function (k) { return last[k]; });
     if (!keys.length) return;
     var newest = 0; keys.forEach(function (k) { newest = Math.max(newest, last[k]); });
     var box = el('div', 'px-upd'); box.appendChild(el('b', null, T.upd));
     var ul = el('ul'), checked = 0;
     keys.forEach(function (k) {
-      var info = src[k] || {}, monthly = k === 'fao' || k === 'wb' || k === 'usda';
+      var info = src[k] || {}, monthly = k === 'fao' || k === 'wb' || k === 'usda' || k === 'ers';
       var latest = fdate(last[k] * DAY, monthly ? { month: 'long', year: 'numeric', timeZone: 'UTC' } : undefined);
       var sched = (TH ? info.sched_th : info.sched_en) || info.freq || '';
       // a source that only fills in early years isn't "stale": say what it's used for
@@ -256,7 +256,7 @@
         if (old) { dc.appendChild(document.createTextNode(' ')); dc.appendChild(el('span', 'px-old', T.oldrow)); }
         tr.appendChild(dc);
         [30, 365].forEach(function (d) { var c = change(s, d); tr.appendChild(el('td', 'num', c == null ? '–' : pf.format(c) + '%')); });
-        tr.appendChild(el('td', null, s.src.map(function (k) { return SRCNAME[k] || k; }).join(', ')));
+        tr.appendChild(el('td', null, s.src.map(function (k) { return SRCNAME[k] || k; }).filter(function (n, i, a) { return a.indexOf(n) === i; }).join(', ')));
         body.appendChild(tr);
       });
       tb.appendChild(body);

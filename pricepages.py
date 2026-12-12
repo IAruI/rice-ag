@@ -20,7 +20,7 @@ EPOCH = datetime.date(1970, 1, 1)
 TH_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.']
 TH_MONTHS_LONG = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม',
                   'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม']
-SRCNAME = {'trea': 'TREA', 'fao': 'FAO', 'wb': 'World Bank', 'usda': 'USDA', 'dit': 'DIT', 'vfa': 'VFA'}
+SRCNAME = {'trea': 'TREA', 'fao': 'FAO', 'wb': 'World Bank', 'usda': 'USDA', 'dit': 'DIT', 'vfa': 'VFA', 'ers': 'USDA'}
 SRCNAME_TH = dict(SRCNAME, dit='กรมการค้าภายใน', wb='ธนาคารโลก')
 STALE_DAYS = 120  # older than this, a row says the source publishes late
 
@@ -141,7 +141,7 @@ def when(st, lang):
 
 def srcnames(st, lang):
     names = SRCNAME_TH if lang == 'th' else SRCNAME
-    return ', '.join(names.get(k, k) for k in st['src'])
+    return ', '.join(dict.fromkeys(names.get(k, k) for k in st['src']))   # ers and usda are both 'USDA'
 
 
 # ---------------------------------------------------------------- sentences
@@ -365,7 +365,7 @@ def paddy_bag_chart(fert, lang, years=10):
 
 HUBS = [
     dict(slug='thailand', kind='origin', primary='th_5',
-         series=['th_5', 'th_hm', 'th_jas', 'th_glu', 'th_pb', 'th_100b', 'th_25', 'th_a1s', 'th_hmbrk'],
+         series=['th_5', 'th_hm', 'th_jas', 'th_glu', 'th_pb', 'th_100b', 'th_25', 'th_15', 'th_a1s', 'th_hmbrk'],
          chart=['th_5', 'th_hm', 'th_jas', 'th_glu', 'th_pb', 'th_a1s'],
          name={'en': 'Thailand', 'th': 'ไทย'},
          h1={'en': 'Thai rice prices today', 'th': 'ราคาข้าวไทยวันนี้'},
