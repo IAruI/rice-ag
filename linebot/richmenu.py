@@ -22,7 +22,7 @@ def menu():
     third = W // 3
     xs = [0, third, 2 * third, W]
     actions = [
-        {'type': 'message', 'label': 'ราคาวันนี้', 'text': 'ราคา'},
+        {'type': 'message', 'label': 'ราคาล่าสุด', 'text': 'ราคา'},
         {'type': 'message', 'label': 'เลือกพันธุ์', 'text': 'เลือกพันธุ์'},
         {'type': 'uri', 'label': 'rice.ag', 'uri': 'https://rice.ag/'},
     ]

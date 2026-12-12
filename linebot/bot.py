@@ -32,13 +32,13 @@ MULTICAST_MAX = 500     # LINE limit per multicast request
 TH_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.']
 
 # Number shortcuts match the menu cards under the chat: 1 price, 2 varieties, 3 website, 0 stop.
-CMD_PRICE = {'1', 'ราคา', 'ราคาวันนี้', 'ราคาข้าว', 'price'}
+CMD_PRICE = {'1', 'ราคา', 'ราคาล่าสุด', 'ราคาวันนี้', 'ราคาข้าว', 'price'}
 CMD_PICK = {'2', 'เลือกพันธุ์', 'เลือก', 'เปลี่ยน', 'เปลี่ยนพันธุ์', 'เมนู', 'menu'}
 CMD_SITE = {'3', 'เว็บ', 'เว็บไซต์', 'rice.ag', 'web'}
 CMD_STOP = {'0', 'หยุด', 'ยกเลิก', 'stop'}
 THAI_DIGITS = str.maketrans('๐๑๒๓๔๕๖๗๘๙', '0123456789')
 HELP = ('แตะเมนูด้านล่าง หรือพิมพ์ตัวเลข\n'
-        '1 ราคาวันนี้\n2 เลือกพันธุ์ข้าว\n3 เว็บไซต์ rice.ag\n0 หยุดรับราคา')
+        '1 ราคาล่าสุด\n2 เลือกพันธุ์ข้าว\n3 เว็บไซต์ rice.ag\n0 หยุดรับราคา')
 CMD_START = {'เริ่ม', 'start'}
 CMD_STATUS = {'สถานะ', 'status'}
 CMD_ID = {'ไอดี', 'myid', 'id'}
@@ -175,7 +175,7 @@ def picker_items():
 
 def help_items():
     return [{'type': 'action', 'action': {'type': 'message', 'label': label, 'text': t}}
-            for label, t in (('1 ราคาวันนี้', 'ราคา'), ('2 เลือกพันธุ์', 'เลือกพันธุ์'), ('3 rice.ag', 'เว็บ'))]
+            for label, t in (('1 ราคาล่าสุด', 'ราคา'), ('2 เลือกพันธุ์', 'เลือกพันธุ์'), ('3 rice.ag', 'เว็บ'))]
 
 
 def chosen_text(ids):

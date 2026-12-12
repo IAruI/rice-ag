@@ -169,7 +169,7 @@ class Webhook(unittest.TestCase):
         self.send(msg('เริ่ม'))
         self.assertTrue(self.store.get('U1')['active'])
         self.assertIn('quickReply', self.send(msg('เลือกพันธุ์'))[0])
-        self.assertIn('1 ราคาวันนี้', self.send(msg('สวัสดี'))[0]['text'])
+        self.assertIn('1 ราคาล่าสุด', self.send(msg('สวัสดี'))[0]['text'])
 
     def test_number_shortcuts_including_thai_digits(self):
         self.send(ev('follow'), pb('a=toggle&v=dit_paddy_hm'))
