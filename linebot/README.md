@@ -1,6 +1,6 @@
 # rice.ag LINE bot
 
-Farmers add the LINE account, tap the paddy varieties they want (one, several or all five), and get those prices every morning with the source (กรมการค้าภายใน) and both dates: the date of the price and when rice.ag last updated it.
+Farmers add the LINE account and get all five paddy prices every morning by default (they can narrow it to the varieties they grow under เลือกพันธุ์) with the source (กรมการค้าภายใน) and both dates: the date of the price and when rice.ag last updated it.
 
 Runs on Google Cloud (project `linericeag`, region `asia-southeast1`): two Cloud Run functions, Firestore and Cloud Scheduler. No Cloudflare.
 

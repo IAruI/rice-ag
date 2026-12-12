@@ -1,7 +1,7 @@
 """rice.ag LINE bot: the logic, with no Google Cloud or network code in it.
 
-Farmers pick one or more paddy varieties; the bot sends those DIT prices every morning,
-with the source and the dates. Replies to users are free on LINE; only the daily send
+Everyone gets all five DIT paddy prices every morning by default, with the source and the dates;
+farmers can narrow it to the varieties they grow. An empty choice means all five. Replies to users are free on LINE; only the daily send
 counts toward the monthly message allowance (one message per user per send).
 """
 import datetime
@@ -178,10 +178,13 @@ def help_items():
             for label, t in (('1 ราคาล่าสุด', 'ราคา'), ('2 เลือกพันธุ์', 'เลือกพันธุ์'), ('3 rice.ag', 'เว็บ'))]
 
 
+def chosen(ids):
+    """The varieties a user gets: their choice, or all five when they haven't narrowed it."""
+    return ordered(ids) or list(IDS)
+
+
 def chosen_text(ids):
-    ids = ordered(ids)
-    if not ids:
-        return 'ยังไม่ได้เลือกพันธุ์ข้าว แตะชื่อพันธุ์ด้านล่างเพื่อเลือก (เลือกได้หลายพันธุ์)'
+    ids = chosen(ids)
     names = '\n'.join(f'• {LABEL[i]}' for i in ids)
     return f'ตอนนี้เลือกไว้:\n{names}\n\nแตะชื่อพันธุ์เพื่อเพิ่มหรือเอาออก แล้วกด "เสร็จแล้ว"'
 
@@ -209,13 +212,19 @@ class Bot:
         uid, token, kind = src['userId'], ev.get('replyToken'), ev.get('type')
         if kind == 'follow':
             self.store.follow(uid)
-            sub = self.store.get(uid) or {}
-            self.reply(token, [text('สวัสดีครับ 🌾 RiceAG ส่งราคาข้าวเปลือกจากกรมการค้าภายในให้คุณทางไลน์ '
-                                    + schedule_text(self.mode, self.send_time)
-                                    + '\n\nแตะชื่อพันธุ์ข้าวด้านล่างเพื่อเลือก (เลือกได้หลายพันธุ์) แล้วกด "เสร็จแล้ว"'
-                                    + '\nเปลี่ยนได้ทุกเมื่อจากเมนูใต้แชท'
-                                    + ('' if not ordered(sub.get('varieties')) else '\n\n' + chosen_text(sub.get('varieties'))),
-                                    picker_items())])
+            cur = ordered((self.store.get(uid) or {}).get('varieties'))
+            if not cur:                       # new followers get every variety until they narrow it
+                cur = list(IDS)
+                self.store.update(uid, varieties=cur, active=True)
+            what = ('ครบทุกพันธุ์: ' + ', '.join(LABEL[i] for i in IDS)) if cur == IDS else ('พันธุ์ที่เลือกไว้: ' + ', '.join(LABEL[i] for i in cur))
+            msgs = [text('สวัสดีครับ 🌾 RiceAG ส่งราคาข้าวเปลือกจากกรมการค้าภายในให้คุณทางไลน์ '
+                         + schedule_text(self.mode, self.send_time)
+                         + f'\n\nตอนนี้รับ{what}'
+                         + '\nต้องการเฉพาะบางพันธุ์ แตะ "เลือกพันธุ์" ที่เมนูใต้แชท', help_items())]
+            p = self.prices_or_none()
+            if p:
+                msgs.append(price_message(p, cur))
+            self.reply(token, msgs)
         elif kind == 'unfollow':
             self.store.update(uid, active=False)
         elif kind == 'postback':
@@ -240,9 +249,7 @@ class Bot:
             self.done(uid, token, cur)
 
     def done(self, uid, token, cur):
-        if not cur:
-            self.reply(token, [text(chosen_text([]), picker_items())])
-            return
+        cur = chosen(cur)            # nothing ticked means all five
         self.store.update(uid, varieties=cur, active=True)
         names = ', '.join(LABEL[i] for i in cur)
         msgs = [text(f'เรียบร้อย ✅ จะส่งราคาให้{schedule_text(self.mode, self.send_time)}\n'
@@ -271,11 +278,8 @@ class Bot:
         elif t in CMD_SITE:
             self.reply(token, [text(f'กราฟและราคาย้อนหลังทุกพันธุ์: {SITE}/', help_items())])
         elif t in CMD_START:
-            if cur:
-                self.store.update(uid, active=True)
-                self.reply(token, [text(f'เริ่มส่งราคาอีกครั้ง {schedule_text(self.mode, self.send_time)}', help_items())])
-            else:
-                self.reply(token, [text(chosen_text([]), picker_items())])
+            self.store.update(uid, varieties=chosen(cur), active=True)
+            self.reply(token, [text(f'เริ่มส่งราคาอีกครั้ง {schedule_text(self.mode, self.send_time)}', help_items())])
         elif t in CMD_ID:
             self.reply(token, [text(uid)])  # your own LINE user ID, for the admin setting in deploy.sh
         elif t in CMD_STATUS and self.admin_id and uid == self.admin_id:
@@ -284,7 +288,7 @@ class Bot:
             self.reply(token, [text(HELP, help_items())])
 
     def status(self):
-        subs = [s for _, s in self.store.active() if ordered(s.get('varieties'))]
+        subs = self.store.active()
         meta = self.store.get_meta() or {}
         try:
             limit, used = self.line.quota()
@@ -322,7 +326,7 @@ def daily_send(store, line, get_prices, mode='daily', now=None, log=print):
     if mode == 'new_data' and meta.get('last_price_date') == p['newest'].isoformat():
         return dict(status='skipped', reason='no new price since last send')
 
-    subs = [(uid, s) for uid, s in store.active() if ordered(s.get('varieties'))]
+    subs = store.active()                 # anyone who hasn't narrowed their choice gets all five
     subs.sort(key=lambda x: str(x[1].get('created') or ''))   # oldest subscribers first if the allowance runs short
     limit, used = line.quota()
     room = len(subs) if limit is None else max(0, limit - used)
@@ -333,7 +337,7 @@ def daily_send(store, line, get_prices, mode='daily', now=None, log=print):
 
     groups = {}
     for uid, s in subs:
-        groups.setdefault(tuple(ordered(s['varieties'])), []).append(uid)
+        groups.setdefault(tuple(chosen(s.get('varieties'))), []).append(uid)
     sent = 0
     for key, uids in sorted(groups.items()):
         msg = price_message(p, list(key))

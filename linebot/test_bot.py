@@ -139,13 +139,17 @@ class Webhook(unittest.TestCase):
             self.assertLessEqual(len(it['action']['label']), 20)
             self.assertLessEqual(len(it['action']['data']), 300)
 
-    def test_follow_pick_done_flow(self):
+    def test_follow_defaults_to_all_then_narrow(self):
         m = self.send(ev('follow'))
-        self.assertIn('quickReply', m[0])
+        self.assertEqual(self.store.get('U1')['varieties'], bot.IDS)      # every variety by default
         self.assertTrue(self.store.get('U1')['active'])
-        self.send(pb('a=toggle&v=dit_paddy_hm'))
-        self.send(pb('a=toggle&v=dit_paddy_glu'))
-        m = self.send(pb('a=toggle&v=dit_paddy_hm'))          # tap again removes it
+        self.assertEqual(len(m), 2)                                        # welcome, then today's prices
+        self.assertIn('ครบทุกพันธุ์', m[0]['text'])
+        self.assertIn('quickReply', m[0])
+        for i in bot.IDS:
+            self.assertIn(prices()['items'][i]['name'], m[1]['text'])
+        for v in ('dit_paddy', 'dit_paddy_supan', 'dit_paddy_hm', 'dit_paddy_pathum'):
+            m = self.send(pb(f'a=toggle&v={v}'))                         # tap to take a variety out
         self.assertEqual(self.store.get('U1')['varieties'], ['dit_paddy_glu'])
         self.assertIn('ข้าวเหนียว', m[0]['text'])
         m = self.send(pb('a=done'))
@@ -156,13 +160,24 @@ class Webhook(unittest.TestCase):
 
     def test_all_button_and_done_without_choice(self):
         self.send(ev('follow'))
-        m = self.send(pb('a=done'))
-        self.assertIn('ยังไม่ได้เลือก', m[0]['text'])
-        self.send(pb('a=all'))
+        for v in bot.IDS:
+            self.send(pb(f'a=toggle&v={v}'))
+        self.assertEqual(self.store.get('U1')['varieties'], [])
+        m = self.send(pb('a=done'))                                       # nothing ticked means all five
+        self.assertIn('เรียบร้อย', m[0]['text'])
+        self.assertEqual(self.store.get('U1')['varieties'], bot.IDS)
+        self.send(pb('a=toggle&v=dit_paddy'), pb('a=all'))
         self.assertEqual(self.store.get('U1')['varieties'], bot.IDS)
 
-    def test_commands(self):
+    def test_returning_follower_keeps_their_choice(self):
         self.send(ev('follow'), pb('a=toggle&v=dit_paddy'))
+        self.bot.handle({'events': [ev('unfollow')]})
+        m = self.send(ev('follow'))
+        self.assertNotIn('dit_paddy', self.store.get('U1')['varieties'])
+        self.assertIn('พันธุ์ที่เลือกไว้', m[0]['text'])
+
+    def test_commands(self):
+        self.send(ev('follow'))
         self.assertIn('ข้าวเปลือกเจ้า', self.send(msg(' ราคา '))[0]['text'])
         self.send(msg('หยุด'))
         self.assertFalse(self.store.get('U1')['active'])
@@ -172,7 +187,7 @@ class Webhook(unittest.TestCase):
         self.assertIn('1 ราคาล่าสุด', self.send(msg('สวัสดี'))[0]['text'])
 
     def test_number_shortcuts_including_thai_digits(self):
-        self.send(ev('follow'), pb('a=toggle&v=dit_paddy_hm'))
+        self.send(ev('follow'))
         self.assertIn('ข้าวเปลือกหอมมะลิ', self.send(msg('1'))[0]['text'])
         self.assertIn('ข้าวเปลือกหอมมะลิ', self.send(msg('๑'))[0]['text'])
         self.assertIn('quickReply', self.send(msg('2'))[0])
@@ -231,11 +246,11 @@ class Daily(unittest.TestCase):
         self.subscribe(store, 'B', ['dit_paddy_hm'])
         self.subscribe(store, 'C', bot.IDS)
         self.subscribe(store, 'D', ['dit_paddy'], active=False)    # stopped
-        self.subscribe(store, 'E', [])                               # never chose
+        self.subscribe(store, 'E', [])                               # never narrowed it: gets all five
         r = bot.daily_send(store, line, prices, now=self.NOW, log=lambda *a: None)
-        self.assertEqual((r['status'], r['sent'], r['groups']), ('sent', 3, 2))
+        self.assertEqual((r['status'], r['sent'], r['groups']), ('sent', 4, 2))
         sent_to = sorted(u for c in line.casts for u in c[0])
-        self.assertEqual(sent_to, ['A', 'B', 'C'])
+        self.assertEqual(sent_to, ['A', 'B', 'C', 'E'])
         hm = [c for c in line.casts if 'A' in c[0]][0]
         self.assertIn('ข้าวเปลือกหอมมะลิ', hm[1][0]['text'])
         self.assertNotIn('ข้าวเปลือกเหนียว', hm[1][0]['text'])
