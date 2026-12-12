@@ -15,23 +15,26 @@ API = 'https://api.line.me/v2/bot'
 DATA_API = 'https://api-data.line.me/v2/bot'
 NAME = 'riceag-main'
 IMAGE = Path(__file__).resolve().parent / 'richmenu.png'
-W, H = 2500, 843   # LINE's compact rich menu size; must match richmenu.png
+W, H = 2500, 1686   # LINE's full-size rich menu, two by two; must match richmenu.png
 
 
 def menu():
-    third = W // 3
-    xs = [0, third, 2 * third, W]
+    cols, rows = 2, 2
+    xs = [0, W // 2, W]
+    ys = [0, H // 2, H]
     actions = [
-        {'type': 'message', 'label': 'ราคาล่าสุด', 'text': 'ราคา'},
+        {'type': 'message', 'label': 'ราคาข้าว', 'text': 'ราคา'},
         {'type': 'message', 'label': 'เลือกพันธุ์', 'text': 'เลือกพันธุ์'},
+        {'type': 'message', 'label': 'ราคาปุ๋ย', 'text': 'ปุ๋ย'},
         {'type': 'uri', 'label': 'rice.ag', 'uri': 'https://rice.ag/'},
     ]
     return {
         'size': {'width': W, 'height': H},
         'selected': True,                 # open by default when someone opens the chat
         'name': NAME,
-        'chatBarText': 'เมนู ราคาข้าว',
-        'areas': [{'bounds': {'x': xs[i], 'y': 0, 'width': xs[i + 1] - xs[i], 'height': H}, 'action': a}
+        'chatBarText': 'เมนู ข้าว·ปุ๋ย',
+        'areas': [{'bounds': {'x': xs[i % cols], 'y': ys[i // cols], 'width': xs[i % cols + 1] - xs[i % cols],
+                              'height': ys[i // cols + 1] - ys[i // cols]}, 'action': a}
                   for i, a in enumerate(actions)],
     }
 

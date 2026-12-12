@@ -31,14 +31,15 @@ STALE_DAYS = 7          # no price newer than this: send nothing rather than old
 MULTICAST_MAX = 500     # LINE limit per multicast request
 TH_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.']
 
-# Number shortcuts match the menu cards under the chat: 1 price, 2 varieties, 3 website, 0 stop.
+# Number shortcuts match the menu cards under the chat: 1 rice price, 2 varieties, 3 fertilizer, 4 website, 0 stop.
 CMD_PRICE = {'1', 'ราคา', 'ราคาล่าสุด', 'ราคาวันนี้', 'ราคาข้าว', 'price'}
 CMD_PICK = {'2', 'เลือกพันธุ์', 'เลือก', 'เปลี่ยน', 'เปลี่ยนพันธุ์', 'เมนู', 'menu'}
-CMD_SITE = {'3', 'เว็บ', 'เว็บไซต์', 'rice.ag', 'web'}
+CMD_FERT = {'3', 'ปุ๋ย', 'ราคาปุ๋ย', 'fertilizer'}
+CMD_SITE = {'4', 'เว็บ', 'เว็บไซต์', 'rice.ag', 'web'}
 CMD_STOP = {'0', 'หยุด', 'ยกเลิก', 'stop'}
 THAI_DIGITS = str.maketrans('๐๑๒๓๔๕๖๗๘๙', '0123456789')
 HELP = ('แตะเมนูด้านล่าง หรือพิมพ์ตัวเลข\n'
-        '1 ราคาล่าสุด\n2 เลือกพันธุ์ข้าว\n3 เว็บไซต์ rice.ag\n0 หยุดรับราคา')
+        '1 ราคาข้าวล่าสุด\n2 เลือกพันธุ์ข้าว\n3 ราคาปุ๋ย\n4 เว็บไซต์ rice.ag\n0 หยุดรับราคาข้าว')
 CMD_START = {'เริ่ม', 'start'}
 CMD_STATUS = {'สถานะ', 'status'}
 CMD_ID = {'ไอดี', 'myid', 'id'}
@@ -154,6 +155,53 @@ def price_message(p, ids):
     return {'type': 'text', 'text': '\n'.join(lines)}
 
 
+# ---------- fertilizer (on request only; nothing to choose) ----------
+
+FERT_ORDER = ['46-0-0', '16-20-0', '16-16-8', '15-15-15', '13-13-21', '18-46-0', '0-0-60', '21-0-0']
+FERT_NAME = {'46-0-0': 'ยูเรีย', '18-46-0': 'DAP', '0-0-60': 'โพแทส'}
+FERT_OAE_DAYS = 100     # OAE posts month M around the 18th of M+1; older than this and it has stopped updating
+FERT_COOP_DAYS = 45     # the co-op list, used only if OAE is out of date
+
+
+def parse_fert(raw, today):
+    """rice.ag's fertilizer.json -> what the fertilizer reply needs: OAE Bangkok wholesale for the main formulas,
+    or the Tha Bo co-op's retail list if OAE has fallen behind. Raises DataError if neither is current."""
+    if isinstance(raw, (bytes, str)):
+        try:
+            raw = json.loads(raw)
+        except ValueError as e:
+            raise DataError(f'fertilizer.json is not valid JSON: {e}')
+    F = raw if isinstance(raw, dict) else {}
+    by = {f.get('npk'): f for f in F.get('formulas') or []}
+    nat = F.get('national') or {}
+    if nat.get('month') and (today - datetime.date.fromisoformat(nat['month'])).days <= FERT_OAE_DAYS:
+        rows = [(k, by[k]['median']) for k in FERT_ORDER if k in by and by[k].get('src') == 'oae']
+        if len(rows) >= 5:
+            return dict(rows=rows, src='สศก. ราคาขายส่ง กทม.', month=datetime.date.fromisoformat(nat['month']),
+                        updated=datetime.date.fromisoformat(nat['published']) if nat.get('published') else None,
+                        retail_gap=F.get('retail_gap'))
+    b = F.get('basis') or {}
+    if b.get('date') and (today - datetime.date.fromisoformat(b['date'])).days <= FERT_COOP_DAYS:
+        rows = [(k, by[k]['median']) for k in FERT_ORDER if k in by]
+        if len(rows) >= 5:
+            return dict(rows=rows, src='สหกรณ์ท่าบ่อ ราคาขายปลีก', month=None,
+                        updated=datetime.date.fromisoformat(b['date']), retail_gap=None)
+    raise DataError('no current fertilizer prices')
+
+
+def fert_message(f):
+    """Short and plain: when, where from, then formula and price."""
+    top = f'อัปเดต {thai_date(f["updated"])}' if f['updated'] else ''
+    if f['month']:
+        top += f' · ราคาเดือน {TH_MONTHS[f["month"].month - 1]} {f["month"].year + 543}'
+    lines = ['🌱 ราคาปุ๋ย บาท/กระสอบ 50 กก.', top.strip(), f'ที่มา: {f["src"]}', '']
+    lines += [f'{k}{" " + FERT_NAME[k] if k in FERT_NAME else ""}  {baht(v)}' for k, v in f['rows']]
+    if f.get('retail_gap'):
+        lines += ['', f'ซื้อที่ร้านมักแพงกว่านี้ราว {f["retail_gap"]}%']
+    lines.append(f'{SITE}/fertilizer/')
+    return {'type': 'text', 'text': '\n'.join(l for l in lines if l is not None)}
+
+
 # ---------- LINE message pieces ----------
 
 def text(t, quick=None):
@@ -175,7 +223,7 @@ def picker_items():
 
 def help_items():
     return [{'type': 'action', 'action': {'type': 'message', 'label': label, 'text': t}}
-            for label, t in (('1 ราคาล่าสุด', 'ราคา'), ('2 เลือกพันธุ์', 'เลือกพันธุ์'), ('3 rice.ag', 'เว็บ'))]
+            for label, t in (('1 ราคาข้าว', 'ราคา'), ('2 เลือกพันธุ์', 'เลือกพันธุ์'), ('3 ราคาปุ๋ย', 'ปุ๋ย'), ('4 rice.ag', 'เว็บ'))]
 
 
 def chosen(ids):
@@ -194,8 +242,8 @@ def chosen_text(ids):
 class Bot:
     """Handles LINE webhook events. store, line and get_prices are injected so tests need no cloud."""
 
-    def __init__(self, store, line, get_prices, mode='daily', send_time='07:00', admin_id=None, log=print):
-        self.store, self.line, self.get_prices = store, line, get_prices
+    def __init__(self, store, line, get_prices, mode='daily', send_time='07:00', admin_id=None, log=print, get_fert=None):
+        self.store, self.line, self.get_prices, self.get_fert = store, line, get_prices, get_fert
         self.mode, self.send_time, self.admin_id, self.log = mode, send_time, admin_id, log
 
     def handle(self, body):
@@ -272,6 +320,12 @@ class Bot:
                 self.reply(token, [price_message(p, cur or IDS)])
             else:
                 self.reply(token, [text('ขออภัย ดึงราคาไม่ได้ในขณะนี้ ลองใหม่อีกครั้งภายหลัง', help_items())])
+        elif t in CMD_FERT:
+            try:
+                self.reply(token, [fert_message(self.get_fert())])
+            except Exception as e:
+                self.log(f'fertilizer unavailable: {type(e).__name__}: {e}')
+                self.reply(token, [text('ขออภัย ดึงราคาปุ๋ยไม่ได้ในขณะนี้ ลองใหม่อีกครั้งภายหลัง', help_items())])
         elif t in CMD_STOP:
             self.store.update(uid, active=False)
             self.reply(token, [text('หยุดส่งราคาแล้ว พิมพ์ "เริ่ม" เมื่อต้องการรับราคาอีกครั้ง', help_items())])

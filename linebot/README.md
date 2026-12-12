@@ -10,15 +10,17 @@ Runs on Google Cloud (project `linericeag`, region `asia-southeast1`): two Cloud
 | `linebot-daily` | Private. Cloud Scheduler calls it at 07:00 Bangkok. One message per subscriber, which counts toward the monthly LINE allowance. |
 | Firestore `subscribers/{userId}` | Chosen varieties and on/off. |
 | Prices | `src/static/data/prices.json` from this repo on GitHub, with rice.ag as a fallback. |
+| Fertilizer | `src/static/data/fertilizer.json` the same way. On request only (button 3), never pushed: OAE Bangkok wholesale for 8 formulas, or the Tha Bo co-op list if OAE falls behind. |
 
 ## What farmers tap or type
 
 A menu sits under the chat at all times (`richmenu.png`, set up by `richmenu.py`; redraw it with `make_richmenu.py`).
-Its three cards match the number shortcuts, so nobody has to type a word:
+Its four cards (two by two) match the number shortcuts, so nobody has to type a word:
 
-- **1** or **ราคา**: today's prices for their varieties (free, any time)
-- **2** or **เลือกพันธุ์**: change varieties
-- **3** or **เว็บ**: link to rice.ag
+- **1** or **ราคา**: latest paddy prices for their varieties (free, any time)
+- **2** or **เลือกพันธุ์**: change varieties (the only thing a farmer can customise)
+- **3** or **ปุ๋ย**: fertilizer prices, all 8 main formulas in one short message, with the date and source
+- **4** or **เว็บ**: link to rice.ag
 - **0** or **หยุด** / **เริ่ม**: stop or restart the daily message
 
 Thai digits (๑ ๒ ๓ ๐) work too.
