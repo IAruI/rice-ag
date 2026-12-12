@@ -9,6 +9,9 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'pipeline'))
 import fetch_prices as fp  # noqa: E402
 
+# --- VFA daily post (the post's own tables, captured 19 Nov 2026)
+VFA_POST_HTML = (ROOT / 'tests' / 'fixtures' / 'vfa_post.html').read_text(encoding='utf-8')
+
 # --- TREA weekly page: grade names are an image in a rowspan cell; tables nested in a layout table
 TREA_WEEKLY = """<html><body><form><table><tr><td><table><tr><td>Item</td><td>30 Sep 2026</td><td>7 Oct 2026</td>
 <td>14 Oct 2026</td><td>21 Oct 2026</td><td>28 Oct 2026</td></tr>
@@ -75,6 +78,33 @@ def wb_xlsx():
 USDA_CSV_NAME = 'export-prices-for-thailand-vietnam-india-and-pakistan.csv'
 
 
+# --- USDA ERS Rice Outlook, Table 10 (layout of the Nov 2026 file: country row, label row, years, months, notes)
+ERS_ROWS = [
+    ['Table 10. United States, Thailand, and Vietnam price quotes, U.S. dollars per metric ton'] + [None] * 11,
+    [None, None, 'United States', None, None, '      Thailand 5/', '  Thailand', None, None, None, None, 'Vietnam '],
+    ['Month/year or market year', 'Southern long-grain milled', ' Southern long-grain rough', 'California medium-grain milled',
+     'Jasmine, fragrant', '100% nonbrokens, Grade B', '5% brokens, parboiled', '100% nonbrokens, parboiled', '15%    brokens',
+     '25%    brokens', 'A.1 super', '5% brokens'],
+    ['2025/26', 567.1, 282.2, 879.1, 1118.1, 401.2, 'NA', 403.5, 385.4, 376.9, 357.9, 386.7],
+    ['Sep 2026', 648, 378, 920, 1138, 483, 'NA', 488, 461, 435, 382, 425],
+    ['Oct 2026 ', 700, 395, 920, 1139, 485, 'NA', 489, 466, 445, 400, 426],
+    ['July 2023', 725, 420, 1650, 854, 571, 543, 'NQ', 534, 506, 446, 541],
+    ['NQ = no quotes; NA = Not available.'] + [None] * 11]
+
+
+def ers_xlsx(rows=ERS_ROWS):
+    import openpyxl
+    wb = openpyxl.Workbook()
+    wb.active.title = 'Table 9'
+    wb.active.append(['Table 9. U.S. rice exports by type and class'])
+    ws = wb.create_sheet('Table 10')
+    for r in rows:
+        ws.append(r)
+    b = io.BytesIO()
+    wb.save(b)
+    return b.getvalue()
+
+
 class R:
     def __init__(self, body, ctype='text/html'):
         self.content = body if isinstance(body, bytes) else body.encode('utf-8')
@@ -117,6 +147,20 @@ def fake_get(url, headers=None, timeout=None, params=None):
         return R('<a href="https://thedocs.worldbank.org/x/CMO-Historical-Data-Monthly.xlsx">xls</a>')
     if url.endswith('.xlsx'):
         return R(wb_xlsx())
+    if '/api/publications/v1.0' in url:
+        return R(json.dumps({'rows': [{'title': 'Rice Outlook: September 2026', 'releaseDate': '2026-09-15', 'url': '/publications/1'},
+                                      {'title': 'Rice Outlook: October 2026', 'releaseDate': '2026-10-14', 'url': '/publications/2'}]}))
+    if url.endswith('/publications/2'):
+        return R('<a href="/media/30370/rice-outlook-monthly-tables.xlsx?v=1">Tables</a>')
+    if 'rice-outlook-monthly-tables.xlsx' in url:
+        return R(ers_xlsx())
+    if 'vietfood.org.vn/thi-truong/gia-xuat-khau/page/' in url:
+        return R('<html>no more posts</html>')
+    if url == fp.VFA_LIST:   # one post inside the test's "today", one after it (skipped)
+        return R('<a href="https://vietfood.org.vn/gia-gao-xuat-khau-cua-cac-nuoc-tren-the-gioi-ngay-28-10-2026/">a</a>'
+                 '<a href="https://vietfood.org.vn/gia-gao-xuat-khau-cua-cac-nuoc-tren-the-gioi-ngay-3-11-2026/">b</a>')
+    if 'gia-gao-xuat-khau-cua-cac-nuoc-tren-the-gioi-ngay-28-10-2026' in url:
+        return R(VFA_POST_HTML)
     if 'frankfurter' in url:
         y = url.split('/v1/')[1][:4]
         return R(json.dumps({'rates': {f'{y}-10-27': {'THB': 33.77}, f'{y}-10-28': {'THB': 33.775}} if y == '2026' else {}}))
@@ -154,8 +198,13 @@ def main():
         # TREA monthly archive -> newest Hom Mali crop chosen per month (before weekly starts)
         hm = {day('th_hm', i): S['th_hm']['v'][i] for i in range(len(S['th_hm']['d']))}
         assert hm['2026-01-01'] == 1203, hm
-        # WB Viet Nam only fills dates before FAO's first point ('…' cells are skipped, later WB points dropped)
-        assert S['vn_5']['v'][-1] == 419.1 and S['vn_5']['src'] == ['fao'], S['vn_5']
+        # Viet Nam: VFA's daily post first, FAO only before it; WB only before FAO ('…' cells skipped)
+        assert S['vn_5']['v'][-1] == 470 and day('vn_5', -1) == '2026-10-28' and S['vn_5']['src'] == ['vfa', 'fao'], S['vn_5']
+        assert S['vn_jas']['v'][-1] == 587 and S['in_5']['v'][-1] == 401 and S['pk_5']['v'][-1] == 417
+        assert S['in_pb5']['v'][-1] == 396, 'India parboiled 5% from VFA'
+        # Thai 15%: newest Rice Outlook's Table 10 (monthly), the yearly USDA file only before it
+        assert S['th_15']['v'][-1] == 466 and day('th_15', -1) == '2026-10-01' and S['th_15']['src'][0] == 'ers', S['th_15']
+        assert '2026-11-03' not in str(out['sources']['vfa']), 'posts after today are not fetched'
         # DIT: THB -> USD at the day's rate; /100 kg -> /t
         assert S['dit_paddy']['thb'][-1] == 9150 and abs(S['dit_paddy']['v'][-1] - 9150 / 33.775) < 0.1
         assert S['dit_w5']['thb'][-1] == 15550 and abs(S['dit_w5']['v'][-1] - 15550 / 33.775) < 0.1
@@ -169,7 +218,8 @@ def main():
         assert out['sources']['trea']['sched_en']
         # USDA: marketing year Aug-Jul (Jan of MY 2025 is Jan 2026); MARKETING averages and NA skipped
         in5 = {day('in_5', i): S['in_5']['v'][i] for i in range(len(S['in_5']['d']))}
-        assert in5 == {'2025-08-01': 352, '2026-01-01': 360}, in5
+        assert in5 == {'2025-08-01': 352, '2026-01-01': 360, '2026-10-28': 401}, in5   # USDA fills only before VFA
+        assert S['in_5']['src'] == ['vfa', 'usda'], S['in_5']['src']
         assert day('th_100b', 0) == '1985-08-01' and S['th_100b']['src'][-1] == 'usda'
         # baht before 1999: Fed monthly, then World Bank annual
         i85 = S['th_100b']['d'].index((dt.date(1985, 8, 1) - epoch).days)
@@ -194,6 +244,49 @@ if __name__ == '__main__':
     main()
 
 
+def test_vfa_post():
+    v = fp.parse_vfa_post(VFA_POST_HTML)
+    assert v['vn:jasmine'] == 587 and v['in:5-tam'] == 401 and v['pk:5-tam'] == 417 and v['in:gao-do-5-stxd'] == 396, v
+    assert v['th:hom-mali-92'] == 1058 and v['vn:5-tam'] == 470, v
+    assert all(150 <= x <= 3000 for x in v.values()) and len(v) >= 20, v
+    assert fp.vfa_grade('Gạo đỏ 5% SXTĐ') == 'gao-do-5-stxd' and fp.vfa_num('1.056') == 1056
+    assert fp.parse_vfa_post('<table><tr><td>Giá vàng</td></tr></table>') == {}
+
+
+def test_ers_quotes():
+    q = fp.parse_ers_quotes(ERS_ROWS)
+    assert q['15-brokens'] == [('2026-09-01', 461), ('2026-10-01', 466), ('2023-07-01', 534)], q['15-brokens']
+    assert '2026-09-01' not in dict(q['5-brokens-parboiled']), 'NA cells skipped'
+    assert dict(q['5-brokens'])['2026-10-01'] == 426     # Viet Nam
+    gone = [r[:8] + r[9:] for r in ERS_ROWS]               # no 15% column
+    shifted = ERS_ROWS[:3] + [r[:8] + [r[3]] + r[9:] if isinstance(r[1], (int, float)) else r for r in ERS_ROWS[3:]]
+    for bad in (gone, shifted):                            # shifted: the 15% column now holds California prices
+        try:
+            fp.parse_ers_quotes(bad)
+            raise AssertionError('should fail')
+        except ValueError:
+            pass
+
+
+def test_stale_series_hidden():
+    """A series whose newest price is older than STALE_DAYS is left off the site, and off its group."""
+    tmp = Path(tempfile.mkdtemp())
+    shutil.copytree(ROOT / 'data' / 'raw', tmp / 'raw')
+    old = fp.RAW, fp.OUT, fp.TODAY
+    try:
+        fp.RAW, fp.OUT = tmp / 'raw', tmp / 'out'
+        fp.TODAY = dt.date(2027, 1, 10)         # VFA (newest 19 Nov) is past its 45 days; FAO (1 Nov) within its 90; TREA, DIT fresh
+        with mock.patch.object(sys, 'argv', ['x', '--no-fetch']):
+            fp.main()
+        out = json.loads((fp.OUT / 'prices.json').read_text())
+    finally:
+        fp.RAW, fp.OUT, fp.TODAY = old
+        shutil.rmtree(tmp, ignore_errors=True)
+    assert 'vn_jas' not in out['series'] and 'vn_jas' in out['stale'] and 'in_5' in out['stale'], out['stale']
+    assert 'us_lg' in out['series'] and 'th_15' in out['series'] and 'th_5' in out['series'] and 'dit_paddy' in out['series']
+    assert all(s in out['series'] for g in out['groups'] for s in g['series'])
+
+
 def test_bad_points_dropped():
     """Known source errors (BAD_POINTS) never reach prices.json, built here from the real raw stores."""
     tmp = Path(tempfile.mkdtemp())
@@ -212,4 +305,7 @@ def test_bad_points_dropped():
 
 
 if __name__ == '__main__':
+    test_vfa_post(); print('vfa post ok')
+    test_ers_quotes(); print('ers quotes ok')
+    test_stale_series_hidden(); print('stale series ok')
     test_bad_points_dropped(); print('bad points ok')

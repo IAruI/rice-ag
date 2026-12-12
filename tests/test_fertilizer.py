@@ -43,9 +43,22 @@ assert nc['K'][0]['baht_per_kg'] == round(930 / 30, 1)
 p18 = nc['P'][0]
 assert p18['npk'] == '18-46-0' and abs(p18['baht_per_kg'] - (1630 - 9 * 1050 / 23) / 23) < 0.1, p18
 
-out = F.build({'items': items}, {'series': {'urea': {'2025-10-01': 410, '2026-10-01': 445}}},
+# shop prices now come only from the Tha Bo co-op list: newest list, sold-out and unpriced lines left out
+coop = {'lists': {'2026-11-16': [dict(brand='rabbit', npk='46-0-0', price=990, size_kg=50, out=False)],
+                  '2026-11-30': [dict(brand='rabbit', npk='46-0-0', price=1000, size_kg=50, out=False),
+                                 dict(brand='yara', npk='46-0-0', price=1100, size_kg=50, out=False),
+                                 dict(brand='yara', npk='16-20-0', price=None, size_kg=50, out=True),
+                                 dict(brand='other', npk='0-0-60', price=940, size_kg=50, out=False),
+                                 dict(brand='other', npk='6-18-24', price=1260, size_kg=25, out=False)]}}
+names = {'rabbit': ['Rabbit', 'ตรากระต่าย'], 'yara': ['Yara', 'ตรายาร่า']}
+d, ci = F.coop_items(coop, names)
+assert d == '2026-11-30' and len(ci) == 4 and {i['brand'] for i in ci} == {'Rabbit', 'Yara', 'other'}, ci
+assert ci[0]['npk'] == [46, 0, 0] and ci[0]['brand_slug'] == 'rabbit' and ci[0]['brand_th'] == 'ตรากระต่าย'
+out = F.build(coop, names, {'series': {'urea': {'2025-10-01': 410, '2026-10-01': 445}}},
               {'series': {'THB': {'2026-11-20': 34.0}, 'THB_monthly': {'2026-10-01': 33.6}}},
               {'series': {'dit_paddy': {'d': [20727], 'thb': [9700]}}})
+assert out['basis']['date'] == '2026-11-30' and out['basis']['src'] == 'coop' and 'survey' not in out and 'market' not in out
+assert {f['npk'] for f in out['formulas']} == {'46-0-0', '0-0-60'}, out['formulas']
 assert out['world']['urea']['y1'] == round((445 / 410 - 1) * 100, 1) and out['world']['urea']['thb_bag'] == round(445 * 34 * 50 / 1000)
 assert out['paddy']['kg_per_urea_bag'] == round(1050 / 9.7)
 assert out['paddy']['world_hist'] and out['paddy']['world_hist'][0][0] == '2026-10-01', out['paddy']
@@ -74,3 +87,11 @@ wf = P.world_fill(P.WORLD_PAGES[0], Fw)
 assert wf['date'] == '2026-12-01' and wf['usd'] == 138.0 and wf['ath'][1] == 138.0 and wf['first'] == '2015-01-01'
 assert wf['m1'] == round((138 / 137 - 1) * 100, 1) and wf['years'][0]['year'] == 2026 and 'chg' in wf['years'][0] and wf['thai']['npk'] == '46-0-0'
 print('world page tests ok')
+
+# brand pages come from the co-op brands (3+ lines), never the "other brand" bucket
+Fb = {'formulas': [dict(npk=k, median=1000, count=2, items=[dict(brand='Rabbit', brand_th='ตรากระต่าย', brand_slug='rabbit', price=990, size_kg=50, flag=False, shop='Tha Bo co-op'),
+                                                         dict(brand='Other brand', brand_th='ยี่ห้ออื่น', brand_slug='other', price=1010, size_kg=50, flag=False, shop='Tha Bo co-op')])
+                   for k in ('46-0-0', '16-20-0', '15-15-15')]}
+bp = P.brand_pages(Fb)
+assert [b['slug'] for b in bp] == ['rabbit'] and bp[0]['th'] == 'กระต่าย' and bp[0]['nf'] == 3 and bp[0]['premium'] == -1.0, bp
+print('brand page tests ok')

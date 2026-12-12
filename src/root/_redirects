@@ -13,3 +13,13 @@
 /prices/province/*    /         301
 /en/prices/province   /en/      301
 /en/prices/province/* /en/      301
+# Dec 2026: fertilizer data is national only and must update at least monthly. Province pages (DIT lists) and the
+# hand-logged price tracker were removed; send them to the fertilizer page.
+/fertilizer/province       /fertilizer/      301
+/fertilizer/province/*     /fertilizer/      301
+/fertilizer/reports        /fertilizer/      301
+/fertilizer/reports/       /fertilizer/      301
+/en/fertilizer/province    /en/fertilizer/   301
+/en/fertilizer/province/*  /en/fertilizer/   301
+/en/fertilizer/reports     /en/fertilizer/   301
+/en/fertilizer/reports/    /en/fertilizer/   301

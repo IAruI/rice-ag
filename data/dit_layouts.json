@@ -1,0 +1,8 @@
+{
+ "note": "Table layouts of DIT's recommended fertilizer price lists, newest first. The Saturday check (pipeline/dit_weekly.py) tries each on a new list; add the new one here when a list has to be read by hand.",
+ "layouts": [
+  {"seen": "No.9 2569 (2026-06-26)", "first_page": 3, "tables": [
+   "A=dist|46-0-0:rung-arun,top-one,cow-plough,rabbit|18-46-0:top-one,rung-arun,crown|0-0-60:rabbit,cow-plough,top-one,rung-arun,crown",
+   "B=dist|21-0-0:rabbit,cow-plough,top-one,rung-arun,crown|15-15-15:rabbit,cow-plough,top-one,rung-arun,crown|16-20-0:rabbit,cow-plough,top-one"]}
+ ]
+}

@@ -52,20 +52,25 @@ def test_dit_solver_fixes_ocr():
     assert fixes == 3, fixes
 
 
-def test_merge():
-    L = fert_local.build([dict(npk='46-0-0', median=1090, low=1050, high=1130)], dict(month='2026-11'))
-    assert L['dit'] and len(L['dit']['provinces']) == 77
-    nat = L['dit']['national']['46-0-0']
-    assert nat['low'] < nat['median'] < nat['high']
-    assert L['tracker']['46-0-0'][-1]['date'] >= L['tracker']['46-0-0'][0]['date']
-    assert any(p['src'] == 'survey' and p['low'] == 1090 for p in L['tracker']['46-0-0'])
-    slugs = {p['slug'] for p in fert_local.provinces()}
-    for r in L['reports']:
-        assert r['province'] is None or r['province'] in slugs, r['province']
-        assert r['url'].startswith('https://')
-        for p in r['prices']:
-            assert 100 < p['low'] <= p['high'] < 3000, (r['date'], p)
-            assert p.get('brand') is None or p['brand'] in json.loads((ROOT / 'data/fert_reports.json').read_text(encoding='utf-8'))['brands']
+def test_dit_only_while_fresh():
+    """DIT prices show only while the Saturday check found the list under 7 days old, and for at most 8 days after it."""
+    import datetime as dt
+    store = json.loads((ROOT / 'data/dit_fert.json').read_text(encoding='utf-8'))
+    a = max(store['announcements'], key=lambda x: x['date'])
+    chk = dict(checked='2026-06-27T02:17:00Z', live=True, no=a['no'], date=a['date'])
+    assert fert_local.dit_live(store, chk, dt.date(2026, 6, 30))['no'] == a['no']
+    assert fert_local.dit_live(store, chk, dt.date(2026, 7, 5)) is not None          # 8 days after the check
+    assert fert_local.dit_live(store, chk, dt.date(2026, 7, 6)) is None              # 9 days: the next check didn't run
+    assert fert_local.dit_live(store, dict(chk, live=False), dt.date(2026, 6, 30)) is None
+    assert fert_local.dit_live(store, dict(chk, date='2001-01-01'), dt.date(2026, 6, 30)) is None   # not in the store
+    nat = fert_local.dit_block(a)['national']['46-0-0']
+    assert nat['low'] < nat['median'] < nat['high'] and 'provinces' not in fert_local.dit_block(a)
+
+
+def test_build_national_only():
+    L = fert_local.build()
+    assert set(L) == {'dit', 'coop', 'brand_names', 'dit_check'}, L.keys()   # no reports, survey, tracker or provinces
+    assert L['coop'] and L['coop']['date'] >= '2026-11-30'
 
 
 def test_dit_data_sane():

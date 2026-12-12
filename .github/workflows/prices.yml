@@ -6,7 +6,7 @@ on:
     - cron: '7 23 * * *'    # 06:07 Bangkok backup: GitHub sometimes skips scheduled runs
   push:                     # re-pull when the pipeline itself changes (the bot's own data commits don't re-trigger)
     branches: [main]
-    paths: ['pipeline/**', '.github/workflows/prices.yml', 'data/brief_notes.json', 'data/fertilizer_shops.json', 'data/fert_reports.json', 'data/dit_fert.json']
+    paths: ['pipeline/**', '.github/workflows/prices.yml', 'data/brief_notes.json', 'data/fert_brands.json']
   workflow_dispatch:
     inputs:
       backfill:
@@ -16,6 +16,7 @@ on:
 
 permissions:
   contents: write
+  issues: write             # the source alert below opens, updates and closes one issue
 
 concurrency:
   group: prices
@@ -32,16 +33,16 @@ jobs:
           python-version: '3.11'
       - run: pip install -r pipeline/requirements.txt
       - name: Test parsers offline
-        run: python3 tests/test_prices.py && python3 tests/test_pricepages.py
+        run: python3 tests/test_prices.py && python3 tests/test_pricepages.py && python3 tests/test_source_alert.py
       - name: Pull prices
         run: python3 pipeline/fetch_prices.py ${{ inputs.backfill && '--backfill' || '' }}
       - name: Build weekly brief (pulls NOAA El Niño index)
         continue-on-error: true   # a brief problem must never stop the price update
         run: python3 tests/test_brief.py && python3 pipeline/brief.py
-      - name: Fertilizer prices (World Bank, Tha Bo co-op, DIT watch, shop survey)
+      - name: Fertilizer prices (World Bank, Tha Bo co-op; DIT only while the Saturday check finds a fresh list)
         continue-on-error: true   # a fertilizer problem must never stop the price update
-        run: python3 tests/test_fertilizer.py && python3 tests/test_fert_local.py && python3 pipeline/fertilizer.py
-      - name: Commit (Netlify rebuilds the site on push)
+        run: python3 tests/test_fertilizer.py && python3 tests/test_fert_local.py && python3 tests/test_dit_weekly.py && python3 pipeline/fertilizer.py
+      - name: Commit (Cloudflare Pages rebuilds the site on push)
         run: |
           git config user.name "rice.ag price bot"
           git config user.email "actions@users.noreply.github.com"
@@ -49,3 +50,35 @@ jobs:
           if git diff --cached --quiet; then echo "no changes"; exit 0; fi
           git commit -m "Update rice prices $(date -u +%Y-%m-%d)"
           git push
+      - name: Check every source
+        run: python3 pipeline/source_alert.py
+      # One open issue at most. New problems are added as a comment (only when the list changes, so no daily
+      # repeats); the issue closes itself once every source works. GitHub emails each step to the owner.
+      - name: Alert by GitHub issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          title="rice.ag data sources need attention"
+          num=$(gh issue list --state open --search "\"$title\" in:title" --json number --jq '.[0].number // empty')
+          if [ -f alert.md ]; then
+            if [ -z "$num" ]; then
+              gh issue create --title "$title" --body-file alert.md --assignee IAruI
+            else
+              last=$(gh issue view "$num" --json body,comments --jq '(.comments | last | .body) // .body')
+              sig=$(grep -o 'sig:[0-9a-f]*' alert.md)
+              if ! grep -q "$sig" <<< "$last"; then gh issue comment "$num" --body-file alert.md; fi
+            fi
+          elif [ -n "$num" ]; then
+            gh issue close "$num" --comment "Every data source is working again."
+          fi
+      - name: Alert if this job itself failed
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          title="rice.ag daily price update failed"
+          open=$(gh issue list --state open --search "\"$title\" in:title" --json number --jq 'length')
+          if [ "$open" = "0" ]; then
+            gh issue create --assignee IAruI --title "$title" \
+              --body "The daily price job failed: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }} @IAruI"
+          fi
