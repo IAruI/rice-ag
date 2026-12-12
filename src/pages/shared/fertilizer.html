@@ -1,5 +1,5 @@
 {% from '_px.html' import hub_links, fert_nav %}
-{% from '_fl.html' import latest_table, sources %}
+{% from '_fl.html' import basis_note, dit_table, sources %}
 {% set th = lang == 'th' %}
 {% set F = fert %}
 {% set NAME = {
@@ -15,12 +15,12 @@
     <p class="crumbs"><a href="{{ prefix }}/">{{ 'ราคาข้าว' if th else 'Rice prices' }}</a> › {{ 'ราคาปุ๋ย' if th else 'Fertilizer' }}</p>
     <h1>{{ 'ราคาปุ๋ยวันนี้' if th else 'Fertilizer prices in Thailand today' }}</h1>
     {% if F.lead %}<p class="lead px-lead">{{ F.lead }}</p>{% endif %}
-    <p class="fine">{% if th %}ราคาหน้าร้านจากป้ายราคาร้านจำหน่ายปุ๋ย {{ F.survey.shops }} ร้าน สำรวจเดือน{{ F.survey.month_th }}{% if F.survey.area_th %} ({{ F.survey.area_th }}){% endif %} · ราคาโลกจากธนาคารโลก{% else %}Shop prices from the price boards of {{ F.survey.shops }} farm-supply shops, surveyed {{ F.survey.month_en }}{% if F.survey.area_en %} ({{ F.survey.area_en }}){% endif %} · world prices from the World Bank{% endif %}</p>
+    {{ basis_note(F, lang) }}
 
     {{ fert_nav(prefix, lang, 'main') }}
     <p class="fert-toc fine"><b>{{ 'ในหน้านี้' if th else 'On this page' }}:</b>
       <a href="#nutrient-cost">{{ 'ธาตุอาหารถูกที่สุด' if th else 'Cheapest nutrient' }}</a> · <a href="#fert-calc">{{ 'คำนวณความคุ้ม' if th else 'Bag calculator' }}</a> ·
-      <a href="#latest">{{ 'ราคาจากทุกแหล่ง' if th else 'Every source' }}</a> · <a href="{{ prefix }}/fertilizer/province/">{{ 'รายจังหวัด' if th else 'By province' }}</a> ·
+      <a href="#sources">{{ 'แหล่งข้อมูล' if th else 'Sources' }}</a> ·
       <a href="#all-prices">{{ 'ทุกสูตร' if th else 'All formulas' }}</a> · <a href="#world">{{ 'ราคาโลก' if th else 'World prices' }}</a> ·
       <a href="#parity">{{ 'ต้นทุนนำเข้า' if th else 'Import cost' }}</a> · <a href="#season">{{ 'เดือนไหนถูก' if th else 'Cheapest month' }}</a> ·
       <a href="#brands">{{ 'ยี่ห้อ' if th else 'Brands' }}</a> · <a href="#faq">{{ 'คำถาม' if th else 'Questions' }}</a> · <a href="#report">{{ 'แจ้งราคา' if th else 'Report a price' }}</a></p>
@@ -30,29 +30,19 @@
       <li class="card px-kgc">
         <span class="px-kgn"><a href="{{ prefix }}/fertilizer/{{ f.npk }}/">{{ f.npk }}</a>{% if f.npk in NAME %} <small>{{ fname(f.npk) }}</small>{% endif %}</span>
         <span class="px-kgv"><b>{{ f.median | pxnum }}</b> {{ 'บาท/กระสอบ' if th else 'baht/bag' }}</span>
-        <span class="px-kgs">{% if f.count > 1 %}{{ f.low | pxnum }}–{{ f.high | pxnum }} · {{ f.count }} {{ 'ยี่ห้อ' if th else 'brands' }}{% else %}1 {{ 'ยี่ห้อ' if th else 'brand' }}{% endif %} · {{ 'กก.ละ' if th else 'per kg' }} {{ '%.2f' % f.per_kg }}</span>
+        <span class="px-kgs">{% if f.count > 1 %}{% if f.low != f.high %}{{ f.low | pxnum }}–{{ f.high | pxnum }} · {% endif %}{{ f.count }} {{ 'ยี่ห้อ' if th else 'brands' }}{% else %}1 {{ 'ยี่ห้อ' if th else 'brand' }}{% endif %} · {{ 'กก.ละ' if th else 'per kg' }} {{ '%.2f' % f.per_kg }}</span>
       </li>
       {% endfor %}
     </ul>
-    <p class="fine">{{ 'กระสอบ 50 กก. ราคากลาง (มัธยฐาน) ของทุกยี่ห้อที่พบ' if th else '50 kg bags. The middle (median) price across the brands seen.' }}</p>
+    <p class="fine">{{ 'กระสอบ 50 กก. ราคากลาง (มัธยฐาน) ของทุกยี่ห้อในรายการราคาสหกรณ์' if th else '50 kg bags. The middle (median) price across the brands on the co-op list.' }}</p>
 
     {% if F.local %}{% set L = F.local %}
-    <h2 id="latest">{{ 'ราคาล่าสุดจากทุกแหล่ง' if th else 'The latest price from every source' }}</h2>
-    <p>{% if th %}ไม่มีแหล่งใดแหล่งเดียวที่บอกราคาปุ๋ยทั่วประเทศได้ทุกวัน rice.ag จึงรวมทุกแหล่งที่มีวันที่และที่มาชัดเจนไว้ในตารางเดียว{% else %}No single source gives Thai fertilizer prices nationwide every day, so rice.ag puts every dated, sourced price side by side.{% endif %}</p>
-    {{ latest_table(L, F, lang, prefix) }}
+    <h2 id="sources">{{ 'ราคาเหล่านี้มาจากไหน' if th else 'Where these prices come from' }}</h2>
+    <p>{% if th %}rice.ag แสดงเฉพาะข้อมูลที่อัปเดตอย่างน้อยเดือนละครั้งและดึงได้อัตโนมัติ ระดับประเทศ{% else %}rice.ag shows only national data that updates at least monthly and can be pulled automatically.{% endif %}</p>
     {{ sources(L, F, lang, prefix) }}
-    {% if track and track['46-0-0'] %}
-    <figure class="px-fig">{{ track['46-0-0'] | safe }}<figcaption class="fine">{{ 'ยูเรีย 46-0-0 ตลอดปี 2569 จากทุกแหล่ง' if th else 'Urea 46-0-0 through 2026, every source' }} · <a href="{{ prefix }}/fertilizer/reports/">{{ 'กราฟทุกสูตร' if th else 'charts for every formula' }} →</a></figcaption></figure>
-    {% endif %}
     {% if L.dit %}
-    <form class="fl-pick" action="{{ prefix }}/fertilizer/province/" onsubmit="var v=this.p.value;if(v){location.href=v;return false}">
-      <label for="fl-p">{{ 'ราคาแนะนำในจังหวัดของคุณ' if th else 'Recommended prices in your province' }}</label>
-      <select id="fl-p" name="p" onchange="if(this.value)location.href=this.value">
-        <option value="">—</option>
-        {% for r in L.dit.provinces | sort(attribute=('th' if th else 'en')) %}<option value="{{ prefix }}/fertilizer/province/{{ r.slug }}/">{{ r.th if th else r.en }}</option>{% endfor %}
-      </select>
-      <noscript><button type="submit">{{ 'ไป' if th else 'Go' }}</button></noscript>
-    </form>
+    <h3>{{ 'ราคาจำหน่ายปลีกแนะนำ กรมการค้าภายใน (ทั้งประเทศ)' if th else 'DIT recommended retail prices, national' }}</h3>
+    {{ dit_table(L, lang) }}
     {% endif %}
     {% endif %}
 
@@ -131,7 +121,7 @@
       {% for f in F.formulas %}
       <tr><th scope="row">{% if f.npk in fpage_keys %}<a href="{{ prefix }}/fertilizer/{{ f.npk }}/">{{ f.npk }}</a>{% else %}{{ f.npk }}{% endif %}{% if f.npk in NAME %}<br><small>{{ fname(f.npk) }}</small>{% endif %}</th>
         <td class="num">{{ f.median | pxnum }}</td>
-        <td class="num">{% if f.count > 1 %}{{ f.low | pxnum }}–{{ f.high | pxnum }}{% endif %}</td>
+        <td class="num">{% if f.count > 1 and f.low != f.high %}{{ f.low | pxnum }}–{{ f.high | pxnum }}{% endif %}</td>
         <td class="num">{{ '%.1f' % f.per_nutrient if f.per_nutrient else '' }}</td>
         <td class="fert-brands">{% for i in f['items'] %}<span{% if i.flag %} class="fert-flag" title="{{ 'ต่างจากราคากลางมาก' if th else 'Far from the median' }}"{% endif %}>{{ brand(i) }} {{ i.price | pxnum }}{% if i.size_kg != 50 %} ({{ i.size_kg }} {{ 'กก.' if th else 'kg' }}){% endif %}{% if i.flag %} ⚠{% endif %}</span>{% if not loop.last %} · {% endif %}{% endfor %}</td></tr>
       {% endfor %}
@@ -217,15 +207,6 @@
     </div>
     {% endif %}
 
-    {% if F.market %}
-    <h2>{{ 'ความเคลื่อนไหวล่าสุด' if th else 'What is happening' }}</h2>
-    <ul class="fert-news">
-      {% for m in F.market %}
-      <li><b>{{ mdate(m.date) }}</b> · {{ m.th if th else m.en }} <span class="fine">{% for s in m.sources %}<a href="{{ s[1] }}" rel="noopener">{{ s[0] }}</a>{% if not loop.last %}, {% endif %}{% endfor %}</span></li>
-      {% endfor %}
-    </ul>
-    {% endif %}
-
     {% if brands %}
     <h2 id="brands">{{ 'ราคาตามยี่ห้อ' if th else 'Prices by brand' }}</h2>
     <p class="fert-others">{% for o in brands %}<a href="{{ prefix }}/fertilizer/brand/{{ o.slug }}/">{{ ('ตรา' ~ o.th) if th else o.en }}</a>{% endfor %}</p>
@@ -269,10 +250,10 @@
       <h2>{{ 'อ่านตัวเลขเหล่านี้อย่างไร' if th else 'How to read these numbers' }}</h2>
       {% if th %}
       <p>สูตรปุ๋ย เช่น 16-20-0 คือร้อยละของไนโตรเจน (N) ฟอสเฟต (P₂O₅) และโพแทส (K₂O) ตามน้ำหนัก กระสอบ 50 กก. สูตร 16-20-0 จึงมีไนโตรเจน 8 กก. และฟอสเฟต 10 กก. ที่เหลือเป็นสารตัวเติม</p>
-      <p>ราคาหน้าร้านต่างกันตามพื้นที่ ค่าขนส่ง ยี่ห้อ และการซื้อเงินสดหรือเงินเชื่อ ตรวจราคาแนะนำของจังหวัดคุณได้ที่<a href="https://www.dit.go.th/" rel="noopener">กรมการค้าภายใน</a> ข้อมูลนี้เพื่อการอ้างอิง ไม่ใช่คำแนะนำการใส่ปุ๋ย ควรตรวจดินและปรึกษาเจ้าหน้าที่เกษตรก่อนเลือกสูตร</p>
+      <p>ราคาหน้าร้านต่างกันตามพื้นที่ ค่าขนส่ง ยี่ห้อ และการซื้อเงินสดหรือเงินเชื่อ ราคาในหน้านี้มาจากรายการของสหกรณ์แห่งเดียว ร้านใกล้คุณอาจต่างไป ควรถามมากกว่าหนึ่งร้าน ข้อมูลนี้เพื่อการอ้างอิง ไม่ใช่คำแนะนำการใส่ปุ๋ย ควรตรวจดินและปรึกษาเจ้าหน้าที่เกษตรก่อนเลือกสูตร</p>
       {% else %}
       <p>A formula such as 16-20-0 is the percentage by weight of nitrogen (N), phosphate (P₂O₅) and potash (K₂O). A 50 kg bag of 16-20-0 therefore holds 8 kg of nitrogen and 10 kg of phosphate; the rest is carrier.</p>
-      <p>Shop prices vary with area, transport, brand and cash or credit terms. Check your province's recommended retail price at the <a href="https://www.dit.go.th/" rel="noopener">Department of Internal Trade</a>. This is price information, not fertilizer advice: test your soil and ask your local agriculture office before choosing a formula.</p>
+      <p>Shop prices vary with area, transport, brand and cash or credit terms. The prices here come from one co-op's list, so a shop near you may differ: ask more than one. This is price information, not fertilizer advice: test your soil and ask your local agriculture office before choosing a formula.</p>
       {% endif %}
       <h2>{{ 'ราคาข้าว' if th else 'Rice prices' }}</h2>
       {{ hub_links(hubs, prefix, lang) }}

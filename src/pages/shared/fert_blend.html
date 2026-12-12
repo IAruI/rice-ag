@@ -9,6 +9,7 @@
     <p class="lead px-lead">{% if th %}ผสมจากแม่ปุ๋ย 3 ชนิด คือ ยูเรีย 46-0-0, DAP 18-46-0 และโพแทส 0-0-60 ทำได้เกือบทุกสูตร ที่ราคาหน้าร้านวันนี้{% if best %} สูตร {{ best.npk }} ผสมเองถูกกว่าซื้อสำเร็จราว {{ best.saving | pxnum }} บาทต่อกระสอบ{% endif %}{% else %}Three straights, urea (46-0-0), DAP (18-46-0) and potash (0-0-60), can make most formulas. At today's shop prices{% if best %}, blending {{ best.npk }} yourself costs about {{ best.saving | pxnum }} baht a bag less than buying it ready-made{% endif %}.{% endif %}</p>
     {{ fert_nav(prefix, lang, 'blend') }}
 
+    {% if B.rows %}
     <h2>{{ 'ผสมเองเทียบซื้อสำเร็จ ต่อ 50 กก.' if th else 'Blend vs ready-made, per 50 kg' }}</h2>
     <div class="table-scroll" tabindex="0" role="region" aria-label="{{ 'ตารางผสมปุ๋ย' if th else 'Blend table' }}"><table class="px-table">
       <thead><tr><th scope="col">{{ 'สูตร' if th else 'Formula' }}</th><th scope="col" class="num">DAP</th><th scope="col" class="num">{{ 'ยูเรีย' if th else 'Urea' }}</th><th scope="col" class="num">{{ 'โพแทส' if th else 'Potash' }}</th><th scope="col" class="num">{{ 'ตัวเติม' if th else 'Filler' }}</th>
@@ -19,6 +20,9 @@
         <td class="num">{% if r.saving is not none %}{{ ('−' if r.saving > 0 else '+') }}{{ (r.saving | abs) | pxnum }}{% endif %}</td></tr>{% endfor %}</tbody>
     </table></div>
     <p class="fine">{% if th %}กิโลกรัมของแม่ปุ๋ยต่อปุ๋ยผสม 50 กก. ราคาแม่ปุ๋ยตามราคากลางหน้าร้าน: ยูเรีย {{ B.prices['46-0-0'] | pxnum }} DAP {{ B.prices['18-46-0'] | pxnum }} โพแทส {{ B.prices['0-0-60'] | pxnum }} บาท/กระสอบ ยังไม่รวมค่าแรงผสมและสารตัวเติม{% else %}Kg of each straight per 50 kg of blend. Straights at median shop prices: urea {{ B.prices['46-0-0'] | pxnum }}, DAP {{ B.prices['18-46-0'] | pxnum }}, potash {{ B.prices['0-0-60'] | pxnum }} baht a bag. Mixing labour and filler not included.{% endif %}</p>
+    {% else %}
+    <p>{% if th %}ตอนนี้รายการราคาของสหกรณ์ท่าบ่อไม่มีราคา DAP 18-46-0 จึงคำนวณตารางเทียบไม่ได้ ใส่ราคาที่คุณซื้อได้ในเครื่องคำนวณด้านล่าง{% else %}The Tha Bo co-op list has no DAP (18-46-0) price right now, so there is no comparison table. Enter the prices you pay in the calculator below.{% endif %}</p>
+    {% endif %}
 
     <div class="card px-wet" id="blend-calc">
       <h2>{{ 'คำนวณสูตรผสมของคุณ' if th else 'Work out your own blend' }}</h2>

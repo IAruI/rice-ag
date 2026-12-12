@@ -4,15 +4,17 @@
 Run after fetch_prices.py:  python3 pipeline/fertilizer.py             (pulls World Bank, then builds)
                             python3 pipeline/fertilizer.py --no-fetch  (rebuild from stored data only)
 
-Inputs
-  data/fertilizer_shops.json   Thai shop-board survey, edited by hand (no clean public feed exists)
+Only sources that update themselves at least monthly are shown (Dec 2026 rule):
+  data/raw/coop_thabo.json     Tha Bo co-op (Nong Khai) shop price list, about twice a month (pipeline/coop_prices.py).
+                               Every Thai shop price on the site (formulas, brands, blend, rice cost) comes from it.
   data/raw/fert_wb.json        World Bank Pink Sheet fertilizer history (urea, DAP, TSP, potash, phosphate rock), USD/t, monthly
   data/raw/fx.json             USD/THB (pulled by fetch_prices.py)
   src/static/data/prices.json  Thai paddy price (for "kg of paddy to buy a bag")
-  data/dit_fert.json           DIT recommended retail prices by province (tools/dit_fert_ocr.py)
-  data/fert_reports.json       provincial office / news shop prices, logged by hand
-  data/raw/coop_thabo.json     Tha Bo co-op price list (pipeline/coop_prices.py, pulled here)
-  data/raw/dit_watch.json      new DIT announcements not yet read (pipeline/dit_watch.py, checked here)
+  data/dit_fert.json + data/dit_check.json
+                               DIT recommended retail prices, national level only, shown only while the Saturday check
+                               (pipeline/dit_weekly.py) has found a list under 7 days old.
+Not shown any more: the hand-entered shop survey (data/fertilizer_shops.json) and hand-logged provincial and news
+reports (data/fert_reports.json). The files are kept but nothing reads them.
 
 Writes src/static/data/fertilizer.json, which build.py renders into /fertilizer/ (Thai) and /en/fertilizer/.
 A failure here never touches the rice prices.
@@ -22,7 +24,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 RAW = ROOT / 'data' / 'raw'
-SHOPS = ROOT / 'data' / 'fertilizer_shops.json'
+BRANDS = ROOT / 'data' / 'fert_brands.json'
+COOP = RAW / 'coop_thabo.json'
 OUT = ROOT / 'src' / 'static' / 'data' / 'fertilizer.json'
 
 # Pink Sheet column header (start of text) -> our id
@@ -90,7 +93,28 @@ def fetch_world(store):
     return n
 
 
-# ---------------------------------------------------------------- shop survey
+# ---------------------------------------------------------------- shop prices (Tha Bo co-op list)
+
+COOP_SHOP = dict(src='coop', name_en='Tha Bo Agricultural Cooperative', name_th='สหกรณ์การเกษตรท่าบ่อ จำกัด',
+                 area_en='Tha Bo, Nong Khai', area_th='อ.ท่าบ่อ จ.หนองคาย', url='https://www.coopthabo.com/thabo-2')
+
+
+def coop_items(store, names):
+    """The newest co-op list as shop items: one per brand and formula with a price (sold-out lines left out)."""
+    lists = store.get('lists') or {}
+    if not lists:
+        return None, []
+    d = max(lists)
+    out = []
+    for x in lists[d]:
+        if not x.get('price') or x.get('out') or not re.fullmatch(r'\d+-\d+-\d+', x.get('npk') or ''):
+            continue
+        en, th = (names.get(x['brand']) or [x['brand'], x['brand']])[:2]
+        out.append(dict(shop='Tha Bo co-op', brand=en, brand_th=th, brand_slug=x['brand'],
+                        npk=[int(v) for v in x['npk'].split('-')], price=x['price'], size_kg=x['size_kg']))
+    return d, out
+
+
 
 def npk_key(npk):
     return '-'.join(str(x) for x in npk)
@@ -126,7 +150,7 @@ def shop_formulas(items):
                         median=round(med), low=min(good), high=max(good),
                         per_kg=round(med / BAG, 2),
                         per_nutrient=round(med / (BAG * (n + p + k) / 100), 1) if n + p + k else None,
-                        items=sorted(({'brand': r['brand'], 'brand_th': r['brand_th'], 'price': r['price'], 'size_kg': r['size_kg'],
+                        items=sorted(({'brand': r['brand'], 'brand_th': r['brand_th'], 'brand_slug': r.get('brand_slug'), 'price': r['price'], 'size_kg': r['size_kg'],
                                        'per50': r['per50'], 'shop': r['shop'], 'flag': r['flag']} for r in rs),
                                      key=lambda x: (x['size_kg'] != BAG, x['per50'] or x['price']))))
     # straight fertilizers and the common rice formulas first, then by how many brands carry it
@@ -165,9 +189,11 @@ def last(series):
     return d, series[d]
 
 
-def build(shops, wb_store, fx_store, prices):
+def build(coop_store, names, wb_store, fx_store, prices):
     fx_d, fx = last(fx_store.get('series', {}).get('THB', {}))
-    formulas = shop_formulas(shops.get('items', []))
+    coop_date, items = coop_items(coop_store, names)
+    formulas = shop_formulas(items)
+    basis = dict(COOP_SHOP, date=coop_date, shops=1) if coop_date else {}
     world = {}
     for key, s in wb_store.get('series', {}).items():
         if key not in WORLD or not s:
@@ -199,17 +225,17 @@ def build(shops, wb_store, fx_store, prices):
             if d in month_paddy and fxm.get(d):
                 hist.append([d, round(usd * fxm[d] * BAG / 1000 / statistics.mean(month_paddy[d]), 1)])
     return dict(generated=dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
-                survey=shops.get('survey', {}), market=shops.get('market', []), formulas=formulas, nutrients=nutrient_costs(formulas),
+                basis=basis, formulas=formulas, nutrients=nutrient_costs(formulas),
                 world=world, fx=dict(date=fx_d, thb=fx), paddy=dict(baht_per_kg=round(paddy_kg, 2) if paddy_kg else None,
                                                                     kg_per_urea_bag=per_bag, world_hist=hist),
-                status=wb_store.get('status', {}), local=local_block(formulas, shops.get('survey', {})))
+                status=wb_store.get('status', {}), local=local_block())
 
 
-def local_block(formulas, survey):
+def local_block():
     try:
         sys.path.insert(0, str(ROOT / 'pipeline'))
         import fert_local
-        return fert_local.build(formulas, survey)
+        return fert_local.build()
     except Exception:
         traceback.print_exc()
         return None
@@ -239,8 +265,25 @@ def main():
                 __import__(name).update(get)
             except Exception:
                 traceback.print_exc()
-    out = build(load(SHOPS, {}), store, load(RAW / 'fx.json', {}), load(OUT.parent / 'prices.json', {}))
+    out = build(load(COOP, {}), load(BRANDS, {}).get('brands', {}), store, load(RAW / 'fx.json', {}),
+                load(OUT.parent / 'prices.json', {}))
     OUT.write_text(json.dumps(out, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
+    remember_pages(out)
+
+
+SEEN = ROOT / 'data' / 'fert_seen.json'
+
+
+def remember_pages(out):
+    """Every formula and brand that has had a page. The co-op list changes month to month, so a page can drop out;
+    build.py sends its old address to the fertilizer page instead of a 404."""
+    seen = load(SEEN, {'formulas': [], 'brands': []})
+    f = set(seen['formulas']) | {x['npk'] for x in out.get('formulas', [])}
+    b = set(seen['brands']) | {i['brand_slug'] for x in out.get('formulas', []) for i in x['items']
+                               if i.get('brand_slug') and i['brand_slug'] != 'other'}
+    new = {'formulas': sorted(f, key=lambda s: [int(n) for n in s.split('-')]), 'brands': sorted(b)}
+    if new != seen:
+        SEEN.write_text(json.dumps(new, indent=1) + '\n', encoding='utf-8')
     print(f"fertilizer: {len(out['formulas'])} formulas, world series: {', '.join(out['world']) or 'none yet'}")
 
 

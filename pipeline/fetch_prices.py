@@ -345,7 +345,114 @@ def fetch_fx(store, backfill):
     return added
 
 
-FETCHERS = {'trea': fetch_trea, 'fao': fetch_fao, 'wb': fetch_wb, 'usda': fetch_usda, 'dit': fetch_dit, 'fx': fetch_fx}
+# ---------------------------------------------------------------- Vietnam Food Association
+# VFA posts "Giá gạo xuất khẩu của các nước trên thế giới ngày dd/mm/yyyy" most working days: a table of FOB
+# export quotes by country (low and high, USD per tonne) that it credits to Oryza. One post per date.
+VFA_LIST = 'https://vietfood.org.vn/thi-truong/gia-xuat-khau/'
+VFA_POST = re.compile(r'https://vietfood\.org\.vn/gia-gao-xuat-khau-cua-cac-nuoc-tren-the-gioi-ngay-(\d{1,2})-(\d{1,2})-(\d{4})/')
+VFA_COUNTRY = {'viet nam': 'vn', 'thai lan': 'th', 'an do': 'in', 'pakistan': 'pk', 'mien dien': 'mm', 'my': 'us',
+               'campuchia': 'kh', 'brazil': 'br', 'uruguay': 'uy'}
+
+
+def vfa_slug(s):
+    import unicodedata
+    s = unicodedata.normalize('NFKD', s.replace('đ', 'd').replace('Đ', 'D'))
+    s = ''.join(c for c in s if not unicodedata.combining(c)).lower()
+    return re.sub(r'[^a-z0-9]+', '-', s).strip('-')
+
+
+# VFA's tables spell a few grades more than one way from post to post ("STXĐ"/"SXTĐ" for Sortex, "loại B"/"B");
+# fold them so each grade stays one series.
+VFA_GRADE_FIX = [('sxtd', 'stxd'), ('100-broken-stxd', '100-tam-stxd'), ('gao-trang-100-loai-b', 'gao-trang-100-b'),
+                 ('calrose-4-tam', 'calrose-4'), ('15-tam-dong-bao', '15-tam-sacked')]
+
+
+def vfa_grade(s):
+    g = vfa_slug(s)
+    for a, b in VFA_GRADE_FIX:
+        g = g.replace(a, b)
+    return g
+
+
+def vfa_num(s):
+    s = (s or '').strip()
+    if not re.fullmatch(r'\d{1,2}[.,]\d{3}|\d{2,4}', s):   # "1.056" is 1,056 (Vietnamese thousands separator)
+        return None
+    return float(re.sub(r'[.,]', '', s))
+
+
+def parse_vfa_post(page):
+    """{series id: midpoint USD/t} from one VFA daily post. Series id is country:grade, e.g. 'vn:jasmine', 'in:5-tam'."""
+    soup = BeautifulSoup(page, 'html.parser')
+    out = {}
+    for table in soup.find_all('table'):
+        rows = [[td.get_text(' ', strip=True) for td in tr.find_all(['td', 'th'])] for tr in table.find_all('tr')]
+        if not any('loai gao' in vfa_slug(' '.join(r)).replace('-', ' ') for r in rows[:3]):
+            continue
+        country = None
+        for cells in rows:
+            if len(cells) == 4 and vfa_num(cells[2]) and vfa_num(cells[3]):
+                country, cells = vfa_slug(cells[0]).replace('-', ' '), cells[1:]
+            elif not (len(cells) == 3 and vfa_num(cells[1]) and vfa_num(cells[2])):
+                continue
+            if not country:
+                continue
+            lo, hi = vfa_num(cells[1]), vfa_num(cells[2])
+            mid = (lo + hi) / 2
+            if lo > 0 and hi > 0 and max(lo, hi) / min(lo, hi) < 1.2:   # a range, not two unrelated numbers
+                out[f"{VFA_COUNTRY.get(country, vfa_slug(country))}:{vfa_grade(cells[0])}"] = sane_usd(mid, 150, 3000)
+        if out:
+            return out
+    return out
+
+
+def fetch_vfa(store, backfill):
+    """New daily posts from the listing pages; a backfill walks back through the archive (about two years)."""
+    have = {d for s in store['series'].values() for d in s}
+    added, posts, pages = 0, {}, (60 if backfill else 2)
+    for p in range(1, pages + 1):
+        url = VFA_LIST if p == 1 else f'{VFA_LIST}page/{p}/'
+        try:
+            html = get(url).text
+        except requests.HTTPError:
+            break
+        found = {f'{y}-{int(m):02d}-{int(d):02d}': u.group(0)
+                 for u in VFA_POST.finditer(html) for d, m, y in [u.groups()]}
+        if not found:
+            break
+        posts.update(found)
+        if backfill and min(found) < '2024-01-01':
+            break
+    if not posts:
+        raise ValueError('no VFA price posts found on the listing page; layout may have changed')
+    todo = sorted((d, u) for d, u in posts.items() if d not in have and d <= TODAY.isoformat())
+    from concurrent.futures import ThreadPoolExecutor   # a backfill is a few hundred small pages; 3 at a time
+
+    def one(item):
+        d, url = item
+        try:
+            return d, url, parse_vfa_post(get(url).text)
+        except Exception as e:   # one bad post must not lose the rest
+            print(f'vfa: {url}: {type(e).__name__}: {e}', file=sys.stderr)
+            return d, url, {}
+    parsed = 0
+    with ThreadPoolExecutor(max_workers=3 if backfill else 1) as ex:
+        for d, url, vals in ex.map(one, todo):
+            if not vals:
+                print(f'vfa: no price table in {url}', file=sys.stderr)
+                continue
+            parsed += 1
+            for sid, v in vals.items():
+                added += merge(store, sid, [(d, v)])
+    if not todo:
+        return 0
+    if parsed == 0:
+        raise ValueError('VFA posts found but none had a readable price table; layout may have changed')
+    return added
+
+
+FETCHERS = {'trea': fetch_trea, 'fao': fetch_fao, 'wb': fetch_wb, 'usda': fetch_usda, 'dit': fetch_dit, 'vfa': fetch_vfa,
+            'fx': fetch_fx}
 
 
 # ---------------------------------------------------------------- assemble
@@ -377,7 +484,14 @@ def fx_lookup(fx_store):
     return at
 
 
-def assemble(stores):
+# A series whose newest price is older than this is left off the site (Dec 2026 rule: show only data that is updated at
+# least monthly). 75 days covers a monthly source that publishes the previous month's average a few weeks late.
+STALE_DAYS = 75
+
+
+def assemble(stores, today=None):
+    today = today or TODAY
+    stale = []
     fx = stores['fx']['series'].get('THB', {})
     fx_at = fx_lookup(stores['fx'])
     epoch = dt.date(1970, 1, 1)
@@ -403,6 +517,9 @@ def assemble(stores):
         if not merged:
             continue
         ds = sorted(merged)
+        if (today - dt.date.fromisoformat(ds[-1])).days > STALE_DAYS:
+            stale.append((sid, ds[-1]))
+            continue
         rec = {k: meta[k] for k in ('en', 'th', 'origin', 'basis', 'market', 'note_en', 'note_th') if k in meta}
         rec['src'] = sorted(set(used), key=used.index)
         rec['srclast'] = {k: (dt.date.fromisoformat(v) - epoch).days for k, v in srclast.items()}
@@ -423,13 +540,17 @@ def assemble(stores):
         sources_out[k].update({f: st.get(f) for f in ('last_ok', 'last_attempt', 'last_error')})
     OUT.mkdir(parents=True, exist_ok=True)
     data = {'generated': dt.datetime.utcnow().replace(microsecond=0).isoformat() + 'Z',
-            'groups': GROUPS, 'series': series_out, 'sources': sources_out,
+            'groups': [dict(g, series=[x for x in g['series'] if x in series_out]) for g in GROUPS],
+            'series': series_out, 'sources': sources_out,
+            'stale': {sid: last for sid, last in stale},
             'fx': {'date': max(fx), 'usd_thb': fx[max(fx)]} if fx else None}
     (OUT / 'prices.json').write_text(json.dumps(data, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
     with open(OUT / 'prices.csv', 'w', newline='', encoding='utf-8') as f:
         w = csv.writer(f)
         w.writerow(['date', 'series_id', 'series', 'usd_per_tonne'])
         w.writerows(sorted(csv_rows))
+    for sid, last in stale:
+        print(f'  hidden: {sid} (newest price {last}, older than {STALE_DAYS} days)')
     return len(series_out), len(csv_rows)
 
 

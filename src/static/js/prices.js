@@ -22,8 +22,8 @@
   };
   var STALE_DAYS = 120;  // same as pricepages.STALE_DAYS
   var DAY = 864e5;
-  var SRCNAME = { trea: 'TREA', fao: 'FAO', wb: 'World Bank', usda: 'USDA', dit: TH ? 'กรมการค้าภายใน' : 'DIT', fx: 'ECB' };
-  var DEFAULT_ON = { origins: ['th_5', 'vn_5', 'in_5', 'us_lg', 'pk_5', 'uy_5'], more: ['in_25', 'vn_25', 'pk_25', 'th_15'], thai: ['th_5', 'th_jas', 'th_glu', 'th_hm'], domestic: ['dit_paddy', 'dit_paddy_hm', 'dit_paddy_glu', 'dit_w5'] };
+  var SRCNAME = { trea: 'TREA', fao: 'FAO', wb: 'World Bank', usda: 'USDA', dit: TH ? 'กรมการค้าภายใน' : 'DIT', vfa: TH ? 'สมาคมอาหารเวียดนาม (VFA)' : 'VFA', fx: 'ECB' };
+  var DEFAULT_ON = { origins: ['th_5', 'vn_5', 'in_5', 'us_lg', 'pk_5', 'uy_5'], more: ['in_25', 'vn_25', 'pk_25', 'vn_jas'], thai: ['th_5', 'th_jas', 'th_glu', 'th_hm'], domestic: ['dit_paddy', 'dit_paddy_hm', 'dit_paddy_glu', 'dit_w5'] };
   var root = document.getElementById('prices-app');
   if (!root) return;
   var state = { years: 3, data: null, on: {} };
@@ -209,7 +209,7 @@
       var s = S[id]; if (!s || !s.srclast) return;
       Object.keys(s.srclast).forEach(function (k) { last[k] = Math.max(last[k] || 0, s.srclast[k]); });
     });
-    var keys = ['trea', 'dit', 'fao', 'usda', 'wb'].filter(function (k) { return last[k]; });
+    var keys = ['trea', 'dit', 'vfa', 'fao', 'usda', 'wb'].filter(function (k) { return last[k]; });
     if (!keys.length) return;
     var newest = 0; keys.forEach(function (k) { newest = Math.max(newest, last[k]); });
     var box = el('div', 'px-upd'); box.appendChild(el('b', null, T.upd));

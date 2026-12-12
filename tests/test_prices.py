@@ -9,6 +9,9 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'pipeline'))
 import fetch_prices as fp  # noqa: E402
 
+# --- VFA daily post (the post's own tables, captured 19 Nov 2026)
+VFA_POST_HTML = (ROOT / 'tests' / 'fixtures' / 'vfa_post.html').read_text(encoding='utf-8')
+
 # --- TREA weekly page: grade names are an image in a rowspan cell; tables nested in a layout table
 TREA_WEEKLY = """<html><body><form><table><tr><td><table><tr><td>Item</td><td>30 Sep 2026</td><td>7 Oct 2026</td>
 <td>14 Oct 2026</td><td>21 Oct 2026</td><td>28 Oct 2026</td></tr>
@@ -117,6 +120,13 @@ def fake_get(url, headers=None, timeout=None, params=None):
         return R('<a href="https://thedocs.worldbank.org/x/CMO-Historical-Data-Monthly.xlsx">xls</a>')
     if url.endswith('.xlsx'):
         return R(wb_xlsx())
+    if 'vietfood.org.vn/thi-truong/gia-xuat-khau/page/' in url:
+        return R('<html>no more posts</html>')
+    if url == fp.VFA_LIST:   # one post inside the test's "today", one after it (skipped)
+        return R('<a href="https://vietfood.org.vn/gia-gao-xuat-khau-cua-cac-nuoc-tren-the-gioi-ngay-28-10-2026/">a</a>'
+                 '<a href="https://vietfood.org.vn/gia-gao-xuat-khau-cua-cac-nuoc-tren-the-gioi-ngay-3-11-2026/">b</a>')
+    if 'gia-gao-xuat-khau-cua-cac-nuoc-tren-the-gioi-ngay-28-10-2026' in url:
+        return R(VFA_POST_HTML)
     if 'frankfurter' in url:
         y = url.split('/v1/')[1][:4]
         return R(json.dumps({'rates': {f'{y}-10-27': {'THB': 33.77}, f'{y}-10-28': {'THB': 33.775}} if y == '2026' else {}}))
@@ -154,8 +164,11 @@ def main():
         # TREA monthly archive -> newest Hom Mali crop chosen per month (before weekly starts)
         hm = {day('th_hm', i): S['th_hm']['v'][i] for i in range(len(S['th_hm']['d']))}
         assert hm['2026-01-01'] == 1203, hm
-        # WB Viet Nam only fills dates before FAO's first point ('…' cells are skipped, later WB points dropped)
-        assert S['vn_5']['v'][-1] == 419.1 and S['vn_5']['src'] == ['fao'], S['vn_5']
+        # Viet Nam: VFA's daily post first, FAO only before it; WB only before FAO ('…' cells skipped)
+        assert S['vn_5']['v'][-1] == 470 and day('vn_5', -1) == '2026-10-28' and S['vn_5']['src'] == ['vfa', 'fao'], S['vn_5']
+        assert S['vn_jas']['v'][-1] == 587 and S['in_5']['v'][-1] == 401 and S['pk_5']['v'][-1] == 417
+        assert S['in_pb5']['v'][-1] == 396, 'India parboiled 5% from VFA'
+        assert '2026-11-03' not in str(out['sources']['vfa']), 'posts after today are not fetched'
         # DIT: THB -> USD at the day's rate; /100 kg -> /t
         assert S['dit_paddy']['thb'][-1] == 9150 and abs(S['dit_paddy']['v'][-1] - 9150 / 33.775) < 0.1
         assert S['dit_w5']['thb'][-1] == 15550 and abs(S['dit_w5']['v'][-1] - 15550 / 33.775) < 0.1
@@ -169,7 +182,8 @@ def main():
         assert out['sources']['trea']['sched_en']
         # USDA: marketing year Aug-Jul (Jan of MY 2025 is Jan 2026); MARKETING averages and NA skipped
         in5 = {day('in_5', i): S['in_5']['v'][i] for i in range(len(S['in_5']['d']))}
-        assert in5 == {'2025-08-01': 352, '2026-01-01': 360}, in5
+        assert in5 == {'2025-08-01': 352, '2026-01-01': 360, '2026-10-28': 401}, in5   # USDA fills only before VFA
+        assert S['in_5']['src'] == ['vfa', 'usda'], S['in_5']['src']
         assert day('th_100b', 0) == '1985-08-01' and S['th_100b']['src'][-1] == 'usda'
         # baht before 1999: Fed monthly, then World Bank annual
         i85 = S['th_100b']['d'].index((dt.date(1985, 8, 1) - epoch).days)
@@ -194,6 +208,34 @@ if __name__ == '__main__':
     main()
 
 
+def test_vfa_post():
+    v = fp.parse_vfa_post(VFA_POST_HTML)
+    assert v['vn:jasmine'] == 587 and v['in:5-tam'] == 401 and v['pk:5-tam'] == 417 and v['in:gao-do-5-stxd'] == 396, v
+    assert v['th:hom-mali-92'] == 1058 and v['vn:5-tam'] == 470, v
+    assert all(150 <= x <= 3000 for x in v.values()) and len(v) >= 20, v
+    assert fp.vfa_grade('Gạo đỏ 5% SXTĐ') == 'gao-do-5-stxd' and fp.vfa_num('1.056') == 1056
+    assert fp.parse_vfa_post('<table><tr><td>Giá vàng</td></tr></table>') == {}
+
+
+def test_stale_series_hidden():
+    """A series whose newest price is older than STALE_DAYS is left off the site, and off its group."""
+    tmp = Path(tempfile.mkdtemp())
+    shutil.copytree(ROOT / 'data' / 'raw', tmp / 'raw')
+    old = fp.RAW, fp.OUT, fp.TODAY
+    try:
+        fp.RAW, fp.OUT = tmp / 'raw', tmp / 'out'
+        fp.TODAY = dt.date(2027, 2, 5)          # VFA (newest 19 Nov 2026) and FAO (1 Nov 2026) are past 75 days; TREA, DIT not
+        with mock.patch.object(sys, 'argv', ['x', '--no-fetch']):
+            fp.main()
+        out = json.loads((fp.OUT / 'prices.json').read_text())
+    finally:
+        fp.RAW, fp.OUT, fp.TODAY = old
+        shutil.rmtree(tmp, ignore_errors=True)
+    assert 'vn_jas' not in out['series'] and 'vn_jas' in out['stale'] and 'us_lg' in out['stale'], out['stale']
+    assert 'th_5' in out['series'] and 'dit_paddy' in out['series']
+    assert all(s in out['series'] for g in out['groups'] for s in g['series'])
+
+
 def test_bad_points_dropped():
     """Known source errors (BAD_POINTS) never reach prices.json, built here from the real raw stores."""
     tmp = Path(tempfile.mkdtemp())
@@ -212,4 +254,6 @@ def test_bad_points_dropped():
 
 
 if __name__ == '__main__':
+    test_vfa_post(); print('vfa post ok')
+    test_stale_series_hidden(); print('stale series ok')
     test_bad_points_dropped(); print('bad points ok')

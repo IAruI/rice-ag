@@ -104,11 +104,11 @@ def formula_fill(f, F, lang):
     gap = f['median'] - w['thb_bag'] if w and w.get('thb_bag') else None
     name = (info.get('th') if th else info.get('en')) or ''
     if th:
-        lead = f"ปุ๋ยสูตร {f['npk']}{(' (' + name + ')') if name else ''} กระสอบ 50 กก. ราคาหน้าร้านราว {f['median']:,} บาท"
+        lead = f"ปุ๋ยสูตร {f['npk']}{(' (' + name + ')') if name else ''} กระสอบ 50 กก. ราว {f['median']:,} บาท ตามรายการราคาของสหกรณ์"
         lead += f" ช่วง {f['low']:,}–{f['high']:,} บาท จาก {f['count']} ยี่ห้อ" if f['count'] > 1 else ''
         lead += f" คิดเป็นธาตุอาหาร 1 กก. ราว {f['per_nutrient']:.1f} บาท" if f.get('per_nutrient') else ''
     else:
-        lead = f"A 50 kg bag of {f['npk']}{(' (' + name + ')') if name else ''} costs about {f['median']:,} baht at Thai shops"
+        lead = f"A 50 kg bag of {f['npk']}{(' (' + name + ')') if name else ''} costs about {f['median']:,} baht on a Thai farmers' co-op price list"
         lead += f", {f['low']:,}–{f['high']:,} baht across {f['count']} brands" if f['count'] > 1 else ''
         lead += f"; that is about {f['per_nutrient']:.1f} baht per kg of nutrient." if f.get('per_nutrient') else '.'
     return dict(f=f, info=info, name=name, kg=kg, blend=b, world=w, gap=gap, lead=lead,
@@ -168,32 +168,32 @@ def affordability(F, prices):
 
 
 # ---------------------------------------------------------------- brands
-BRANDS = {  # slug: shop-sheet brand name (only brands named clearly on the boards, with 6+ prices)
-    'rabbit': 'Rabbit', 'crown': 'Crown', 'openbill-stork': 'Openbill Stork', 'yara': 'Sailboat / Yara',
-    'thip': 'Thip', 'cow-head': 'Cow Head', 'cow-head-plough': 'Cow Head & Plough'}
-
-
 def brand_pages(F):
-    """One entry per brand: every formula it was seen at, and how far its price sits from that formula's median."""
+    """One entry per brand on the co-op list (3+ lines): every formula it is listed at, and how far its price sits
+    from that formula's median."""
     med = {f['npk']: f['median'] for f in F.get('formulas', [])}
+    by = {}
+    for f in F.get('formulas', []):
+        for i in f['items']:
+            slug = i.get('brand_slug')
+            if not slug or slug == 'other':
+                continue
+            d = (i['price'] / f['median'] - 1) * 100 if i['size_kg'] == BAG and f['count'] > 1 else None
+            b = by.setdefault(slug, dict(en=i['brand'], th=i.get('brand_th') or i['brand'], rows=[], prem=[]))
+            if d is not None and not i['flag']:
+                b['prem'].append(d)
+            b['rows'].append(dict(npk=f['npk'], price=i['price'], size_kg=i['size_kg'], median=med.get(f['npk']), shop=i['shop'],
+                                  diff=round(d, 1) if d is not None else None, flag=i['flag'], count=f['count']))
     out = []
-    for slug, name in BRANDS.items():
-        rows, prem = [], []
-        for f in F.get('formulas', []):
-            for i in f['items']:
-                if i['brand'] == name:
-                    d = (i['price'] / f['median'] - 1) * 100 if i['size_kg'] == BAG and f['count'] > 1 else None
-                    if d is not None and not i['flag']:
-                        prem.append(d)
-                    rows.append(dict(npk=f['npk'], price=i['price'], size_kg=i['size_kg'], median=med.get(f['npk']), shop=i['shop'],
-                                     diff=round(d, 1) if d is not None else None, flag=i['flag'], count=f['count']))
+    for slug, b in sorted(by.items()):
+        rows = b['rows']
         if len(rows) < 3:
             continue
-        th = next((i['brand_th'] for f in F.get('formulas', []) for i in f['items'] if i['brand'] == name and i['brand_th']), None)
         full = [r['price'] for r in rows if r['size_kg'] == BAG]
-        out.append(dict(slug=slug, en=name, th=th or name, rows=sorted(rows, key=lambda r: r['npk']),
+        th = b['th'][3:] if b['th'].startswith('ตรา') else b['th']   # templates add "ตรา" themselves
+        out.append(dict(slug=slug, en=b['en'], th=th, rows=sorted(rows, key=lambda r: r['npk']),
                         n=len(rows), nf=len({r['npk'] for r in rows}), low=min(full) if full else None, high=max(full) if full else None,
-                        premium=round(sum(prem) / len(prem), 1) if len(prem) >= 2 else None))
+                        premium=round(sum(b['prem']) / len(b['prem']), 1) if len(b['prem']) >= 2 else None))
     return out
 
 
@@ -201,17 +201,19 @@ def faq(F, lang, blendt=None, rice=None, afford=None):
     """Questions people search, answered from today's numbers. Used for the page and FAQPage JSON-LD."""
     th = lang == 'th'
     by = {f['npk']: f for f in F.get('formulas', [])}
+    b0 = F.get('basis') or {}
+    src_th, src_en = b0.get('name_th', 'สหกรณ์'), (b0.get('name_en') or 'co-op').replace(' Agricultural Cooperative', ' farmers\' co-op')
     out = []
     u = by.get('46-0-0')
     if u:
         out.append(('ปุ๋ยยูเรีย 46-0-0 ราคากระสอบละเท่าไร' if th else 'How much is a bag of urea (46-0-0) in Thailand?',
-                    (f"ราคาหน้าร้านราว {u['median']:,} บาทต่อกระสอบ 50 กก. (พบ {u['low']:,}–{u['high']:,} บาท) ราคาแนะนำของแต่ละจังหวัดดูได้ที่กรมการค้าภายใน" if th else
-                     f"About {u['median']:,} baht for a 50 kg bag at shops ({u['low']:,}–{u['high']:,} baht seen). Each province's recommended retail price is published by the Department of Internal Trade.")))
+                    (f"ราว {u['median']:,} บาทต่อกระสอบ 50 กก. ตามรายการราคาของ{src_th}" + (f" ({u['low']:,}–{u['high']:,} บาท แล้วแต่ยี่ห้อ)" if u['count'] > 1 else '') if th else
+                     f"About {u['median']:,} baht for a 50 kg bag on the {src_en}'s price list" + (f" ({u['low']:,}–{u['high']:,} baht, by brand)." if u['count'] > 1 else '.'))))
     a = by.get('16-20-0')
     if a:
         out.append(('ปุ๋ย 16-20-0 ใช้กับอะไร ราคาเท่าไร' if th else 'What is 16-20-0 used for, and what does it cost?',
-                    (f"เป็นปุ๋ยรองพื้นนาข้าวในดินเหนียวตามคำแนะนำของกรมการข้าว อัตรา 25-35 กก./ไร่ ราคาหน้าร้านราว {a['median']:,} บาทต่อกระสอบ" if th else
-                     f"It is the Rice Department's recommended basal fertilizer for rice on clay soils, at 25-35 kg per rai. Shops charge about {a['median']:,} baht a bag.")))
+                    (f"เป็นปุ๋ยรองพื้นนาข้าวในดินเหนียวตามคำแนะนำของกรมการข้าว อัตรา 25-35 กก./ไร่ ราคาราว {a['median']:,} บาทต่อกระสอบ" if th else
+                     f"It is the Rice Department's recommended basal fertilizer for rice on clay soils, at 25-35 kg per rai. It costs about {a['median']:,} baht a bag.")))
     n = (F.get('nutrients') or {}).get('N') or []
     if n:
         out.append(('ปุ๋ยสูตรไหนให้ไนโตรเจนถูกที่สุด' if th else 'Which fertilizer gives the cheapest nitrogen?',
@@ -232,8 +234,8 @@ def faq(F, lang, blendt=None, rice=None, afford=None):
                     (f"ใช่ ข้าวขาว 5% 1 ตันซื้อยูเรียได้ {afford['current']:.2f} ตัน ต่ำกว่าค่ากลางตั้งแต่ปี 2503 ที่ {afford['median']:.2f} ตัน มีเพียงราว {afford['pct']}% ของเดือนตั้งแต่ปี 2503 ที่ต่ำกว่าหรือเท่านี้" if th else
                      f"Yes. A tonne of Thai 5% rice buys {afford['current']:.2f} tonnes of urea, against a median of {afford['median']:.2f} since 1960; only about {afford['pct']}% of months since 1960 were as low or lower.")))
     out.append(('ร้านขายปุ๋ยแพงเกินไป แจ้งได้ที่ไหน' if th else 'Where can I report a shop overcharging for fertilizer?',
-                ('ตรวจราคาแนะนำของจังหวัดที่เว็บไซต์กรมการค้าภายใน และแจ้งสำนักงานพาณิชย์จังหวัด หรือสายด่วน 1569' if th else
-                 "Check your province's recommended price on the Department of Internal Trade website, then contact the provincial commerce office or the 1569 hotline.")))
+                ('แจ้งสำนักงานพาณิชย์จังหวัด หรือสายด่วนกรมการค้าภายใน 1569' if th else
+                 "Contact your provincial commerce office, or the Department of Internal Trade's 1569 hotline.")))
     return out
 
 
@@ -326,12 +328,8 @@ def season_svg(s, lang):
     return ''.join(o)
 
 
-# ---------------------------------------------------------------- Thai prices from every source (fert_local)
+# ---------------------------------------------------------------- brand names (data/fert_brands.json overrides)
 
-SRC = {'dit': ('DIT recommended price (77 provinces)', 'ราคาแนะนำ กรมการค้าภายใน (77 จังหวัด)'),
-       'coop': ('Tha Bo co-op, Nong Khai', 'สหกรณ์การเกษตรท่าบ่อ หนองคาย'),
-       'report': ('Provincial commerce office and news checks', 'สำนักงานพาณิชย์จังหวัดและข่าว'),
-       'survey': ('rice.ag shop survey', 'สำรวจหน้าร้านของ rice.ag')}
 BRAND_NAMES = {'rabbit': ('Rabbit', 'กระต่าย'), 'cow-plough': ('Cow Head & Plough', 'หัววัวคันไถ'), 'top-one': ('Top One', 'ท็อปวัน'),
                'rung-arun': ('Rung Arun', 'รุ่งอรุณ'), 'crown': ('Crown', 'มงกุฎ'), 'yara': ('Yara', 'ยาร่า'), 'entec': ('Entec', 'เอ็นเทค'),
                'other': ('Other brand', 'ยี่ห้ออื่น')}
@@ -342,87 +340,3 @@ def bname(slug, lang, extra=None):
     if not n:
         return slug
     return n[1] if lang == 'th' else n[0]
-
-
-def tracker_svg(points, lang, label=''):
-    """Thai bag prices for one formula, every source on one time axis. points from fert_local.tracker."""
-    import datetime as _dt
-    pts = [p for p in points if p.get('low')]
-    if len(pts) < 2:
-        return ''
-    d = lambda s: _dt.date.fromisoformat(s[:10])
-    t0 = min(d(p['date']) for p in pts).replace(day=1)
-    t1 = max(_dt.date.today(), max(d(p['date']) for p in pts))
-    W, H, M = 760, 330, dict(l=70, r=20, t=34, b=40)
-    lo = min(p['low'] for p in pts); hi = max(p.get('high') or p['low'] for p in pts)
-    pad = max(40, (hi - lo) * 0.1); lo -= pad; hi += pad
-    step = 100 if hi - lo < 900 else 200
-    ticks = list(range(int(lo // step + 1) * step, int(hi) + 1, step))
-    span = (t1 - t0).days or 1
-    X = lambda t: M['l'] + (t - t0).days / span * (W - M['l'] - M['r'])
-    Y = lambda v: M['t'] + (1 - (v - lo) / (hi - lo)) * (H - M['t'] - M['b'])
-    o = [f'<svg class="px-svg px-static fl-track" viewBox="0 0 {W} {H}" role="img" aria-label="{label}">']
-    for v in ticks:
-        o.append(f'<line class="px-grid" x1="{M["l"]}" x2="{W - M["r"]}" y1="{Y(v):.1f}" y2="{Y(v):.1f}"/>'
-                 f'<text class="px-tick" x="{M["l"] - 8}" y="{Y(v) + 4:.1f}" text-anchor="end">{v:,}</text>')
-    mon_th = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.']
-    m = t0; every = 1 if span < 400 else 3
-    while m <= t1:
-        if (m.month - 1) % every == 0:
-            lab = mon_th[m.month - 1] if lang == 'th' else m.strftime('%b')
-            if m.month == 1 or m == t0:
-                lab += f" {(m.year + 543) % 100 if lang == 'th' else m.year}" if lang == 'th' else f' {m.year}'
-            o.append(f'<text class="px-tick" x="{X(m):.1f}" y="{H - 14}" text-anchor="middle">{lab}</text>')
-        m = (m.replace(day=28) + _dt.timedelta(days=4)).replace(day=1)
-    o.append(f'<line class="px-axis" x1="{M["l"]}" x2="{W - M["r"]}" y1="{H - M["b"]}" y2="{H - M["b"]}"/>')
-    o.append(f'<text class="px-tick" x="4" y="20">{"บาท/กระสอบ 50 กก." if lang == "th" else "baht per 50 kg bag"}</text>')
-    style = {'dit': 1, 'report': 2, 'coop': 3, 'survey': 4}
-    for p in pts:
-        x = X(d(p['date'])); k = style[p['src']]; h = p.get('high') or p['low']
-        tip = f"{p['date']} · {bname(p['src'], lang, {s: v for s, v in SRC.items()})}: {p['low']:,}{('–' + format(h, ',')) if h != p['low'] else ''}"
-        if p['src'] == 'dit':
-            o.append(f'<rect class="fl-dit" x="{x - 6:.1f}" y="{Y(h):.1f}" width="12" height="{max(2, Y(p["low"]) - Y(h)):.1f}" style="fill:var(--s{k})"><title>{tip}</title></rect>')
-        elif p['src'] == 'report':
-            o.append(f'<g style="stroke:var(--s{k})"><title>{tip}</title><line class="fl-rng" x1="{x:.1f}" x2="{x:.1f}" y1="{Y(h):.1f}" y2="{Y(p["low"]):.1f}"/>'
-                     f'<circle r="3" cx="{x:.1f}" cy="{Y((p["low"] + h) / 2):.1f}" style="fill:var(--s{k})"/></g>')
-        elif p['src'] == 'coop':
-            o.append(f'<circle class="fl-coop" r="5" cx="{x:.1f}" cy="{Y(p["low"]):.1f}" style="fill:var(--s{k})"><title>{tip}</title></circle>')
-        else:
-            o.append(f'<path d="M{x:.1f} {Y(p["low"]) - 7:.1f}l7 7-7 7-7-7z" style="fill:var(--s{k})"><title>{tip}</title></path>')
-    o.append('</svg>')
-    used = [s for s in ('dit', 'report', 'coop', 'survey') if any(p['src'] == s for p in pts)]
-    legend = ''.join(f'<li><i style="background:var(--s{style[s]})"></i>{SRC[s][1] if lang == "th" else SRC[s][0]}</li>' for s in used)
-    return ''.join(o) + f'<ul class="px-key">{legend}</ul>'
-
-
-def province_pages(F):
-    L = F.get('local') or {}
-    return (L.get('dit') or {}).get('provinces') or []
-
-
-def province_fill(row, F, lang):
-    """Context for /fertilizer/province/<slug>/."""
-    L = F['local']; dit = L['dit']; rows = dit['provinces']
-    th = lang == 'th'
-    order = ['46-0-0', '16-20-0', '15-15-15', '21-0-0', '0-0-60', '18-46-0']
-    table = []
-    for f in order:
-        bs = row['prices'].get(f)
-        if not bs:
-            continue
-        nat = dit['national'][f]
-        items = sorted(bs.items(), key=lambda kv: kv[1])
-        table.append(dict(npk=f, items=[dict(brand=b, name=bname(b, lang), price=p) for b, p in items],
-                          low=items[0][1], high=items[-1][1], nat_low=nat['low'], nat_high=nat['high']))
-    deltas = sorted({r['delta'] for r in rows})
-    rank = sum(1 for r in rows if r['delta'] < row['delta']) + 1
-    same = [r for r in rows if r['region'] == row['region'] and r['slug'] != row['slug']]
-    reports = [r for r in L.get('reports', []) if r.get('province') == row['slug']]
-    coop = L.get('coop') if (L.get('coop') or {}).get('province') == row['slug'] else None
-    urea = next((t for t in table if t['npk'] == '46-0-0'), None)
-    name = row['th'] if th else row['en']
-    lead = ((f"ราคาจำหน่ายปลีกแนะนำของกรมการค้าภายใน จ.{name}: ยูเรีย 46-0-0 กระสอบละ {urea['low']:,}–{urea['high']:,} บาท แล้วแต่ยี่ห้อ"
-             if th else f"DIT recommended retail price for {name}: urea 46-0-0 at {urea['low']:,}–{urea['high']:,} baht a bag, depending on brand")
-            if urea else '')
-    return dict(row=row, name=name, table=table, rank=rank, n=len(rows), cheapest_delta=deltas[0], dearest_delta=deltas[-1],
-                region=sorted(same, key=lambda r: r['delta'])[:12], reports=reports, coop=coop, lead=lead)

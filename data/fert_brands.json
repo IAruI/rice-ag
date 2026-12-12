@@ -1,0 +1,64 @@
+{
+ "brands": {
+  "rabbit": [
+   "Rabbit",
+   "ตรากระต่าย"
+  ],
+  "cow-plough": [
+   "Cow Head & Plough",
+   "ตราหัววัวคันไถ"
+  ],
+  "top-one": [
+   "Top One",
+   "ตราท็อปวัน"
+  ],
+  "rung-arun": [
+   "Rung Arun",
+   "ตรารุ่งอรุณ"
+  ],
+  "crown": [
+   "Crown",
+   "ตรามงกุฎ"
+  ],
+  "yara": [
+   "Yara",
+   "ตรายาร่า"
+  ],
+  "3s": [
+   "Three S",
+   "ตราสามเอส"
+  ],
+  "parich": [
+   "Parich",
+   "ตราพาริช"
+  ],
+  "three-trees": [
+   "Three Trees",
+   "ตราสามต้นไม้"
+  ],
+  "pearl-sailboat": [
+   "Pearl Sailboat",
+   "ตราเรือใบไข่มุก"
+  ],
+  "twin-bears": [
+   "Twin Bears",
+   "ตราหมีคู่"
+  ],
+  "farm-truck": [
+   "Farm Truck",
+   "ตรารถเกษตร"
+  ],
+  "flying-horse": [
+   "Flying Horse",
+   "ตราม้าบิน"
+  ],
+  "entec": [
+   "Entec",
+   "ตราเอ็นเทค"
+  ],
+  "other": [
+   "Other brand",
+   "ยี่ห้ออื่น"
+  ]
+ }
+}

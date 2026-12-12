@@ -20,7 +20,7 @@ EPOCH = datetime.date(1970, 1, 1)
 TH_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.']
 TH_MONTHS_LONG = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม',
                   'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม']
-SRCNAME = {'trea': 'TREA', 'fao': 'FAO', 'wb': 'World Bank', 'usda': 'USDA', 'dit': 'DIT'}
+SRCNAME = {'trea': 'TREA', 'fao': 'FAO', 'wb': 'World Bank', 'usda': 'USDA', 'dit': 'DIT', 'vfa': 'VFA'}
 SRCNAME_TH = dict(SRCNAME, dit='กรมการค้าภายใน', wb='ธนาคารโลก')
 STALE_DAYS = 120  # older than this, a row says the source publishes late
 
@@ -365,7 +365,7 @@ def paddy_bag_chart(fert, lang, years=10):
 
 HUBS = [
     dict(slug='thailand', kind='origin', primary='th_5',
-         series=['th_5', 'th_hm', 'th_jas', 'th_glu', 'th_pb', 'th_100b', 'th_25', 'th_15', 'th_a1s', 'th_hmbrk'],
+         series=['th_5', 'th_hm', 'th_jas', 'th_glu', 'th_pb', 'th_100b', 'th_25', 'th_a1s', 'th_hmbrk'],
          chart=['th_5', 'th_hm', 'th_jas', 'th_glu', 'th_pb', 'th_a1s'],
          name={'en': 'Thailand', 'th': 'ไทย'},
          h1={'en': 'Thai rice prices today', 'th': 'ราคาข้าวไทยวันนี้'},
@@ -463,7 +463,7 @@ HUBS = [
                   'th': ['นโยบายนำเข้าและภาษีของฟิลิปปินส์ ซึ่งซื้อข้าวเวียดนามในสัดส่วนสูง',
                          'การเก็บเกี่ยวในสามเหลี่ยมปากแม่น้ำโขง โดยข้าวรอบใหญ่ฤดูหนาว-ใบไม้ผลิออกช่วงกุมภาพันธ์ถึงมีนาคม',
                          'การแข่งขันด้านราคากับอินเดียและไทยในกลุ่มผู้ซื้อเดียวกัน']}),
-    dict(slug='india', kind='origin', primary='in_25', series=['in_25', 'in_5', 'in_pb5', 'in_basmati'], chart=['in_25', 'in_5', 'in_pb5', 'in_basmati'],
+    dict(slug='india', kind='origin', primary='in_25', series=['in_25', 'in_5', 'in_pb5'], chart=['in_25', 'in_5', 'in_pb5'],
          name={'en': 'India', 'th': 'อินเดีย'}, india=True,
          h1={'en': 'India rice export prices', 'th': 'ราคาส่งออกข้าวอินเดีย'},
          title={'en': 'India rice export price: 25% broken ${p}/t, 5% white, parboiled, basmati, export policy | rice.ag',
@@ -482,7 +482,7 @@ HUBS = [
                          'มรสุม ซึ่งเป็นแหล่งน้ำหลักของข้าวฤดูหลัก (kharif)',
                          'สต็อกข้าวของรัฐบาลและราคาประกันขั้นต่ำที่จ่ายให้เกษตรกร',
                          'ค่าเงินรูปีเทียบดอลลาร์']}),
-    dict(slug='pakistan', kind='origin', primary='pk_25', series=['pk_25', 'pk_basmati', 'pk_5', 'pk_pb5'], chart=['pk_25', 'pk_5', 'pk_pb5', 'pk_basmati'],
+    dict(slug='pakistan', kind='origin', primary='pk_25', series=['pk_25', 'pk_basmati', 'pk_5'], chart=['pk_25', 'pk_5', 'pk_basmati'],
          name={'en': 'Pakistan', 'th': 'ปากีสถาน'},
          h1={'en': 'Pakistan rice export prices', 'th': 'ราคาส่งออกข้าวปากีสถาน'},
          title={'en': 'Pakistan rice price: 25% broken ${p}/t FOB, basmati, 5% white, parboiled | rice.ag',
@@ -555,7 +555,7 @@ HUBS = [
                   'th': ['ขนาดผลผลิตนาปีภาคอีสาน ซึ่งขึ้นกับปริมาณฝน',
                          'ข้าวใหม่ที่ออกตั้งแต่พฤศจิกายน ซึ่งมักแยกราคาจากข้าวเก่า',
                          'การแข่งขันจากข้าวหอมเวียดนามและกัมพูชาที่ราคาถูกกว่า']}),
-    dict(slug='basmati-rice', kind='type', primary='pk_basmati', series=['pk_basmati', 'in_basmati'], chart=['pk_basmati', 'in_basmati', 'th_hm'],
+    dict(slug='basmati-rice', kind='type', primary='pk_basmati', series=['pk_basmati'], chart=['pk_basmati', 'th_hm'],
          name={'en': 'Basmati', 'th': 'บาสมาติ'},
          h1={'en': 'Basmati rice export prices', 'th': 'ราคาส่งออกข้าวบาสมาติ'},
          title={'en': 'Basmati rice price per ton: Pakistan Super Kernel ${p}/t, India Pusa basmati | rice.ag',
@@ -572,7 +572,7 @@ HUBS = [
                   'th': ['ความต้องการจากอิหร่านและกลุ่มประเทศอ่าวอาหรับ ซึ่งเป็นผู้ซื้อรายใหญ่ที่สุด',
                          'ราคาส่งออกขั้นต่ำที่อินเดียเคยกำหนดสำหรับบาสมาติ',
                          'ขนาดผลผลิตในแคว้นปัญจาบของทั้งสองประเทศ และค่าเงินรูปี']}),
-    dict(slug='parboiled-rice', kind='type', primary='th_pb', series=['th_pb', 'in_pb5', 'pk_pb5'], chart=['th_pb', 'in_pb5', 'pk_pb5'],
+    dict(slug='parboiled-rice', kind='type', primary='th_pb', series=['th_pb', 'in_pb5'], chart=['th_pb', 'in_pb5'],
          name={'en': 'Parboiled', 'th': 'ข้าวนึ่ง'},
          h1={'en': 'Parboiled rice export prices', 'th': 'ราคาส่งออกข้าวนึ่ง'},
          title={'en': 'Parboiled rice price per ton: Thai ${p}/t, India, Pakistan | rice.ag',

@@ -1,0 +1,51 @@
+name: DIT fertilizer check (Saturdays)
+
+# DIT publishes recommended retail fertilizer prices only now and then. Every Saturday this reads the newest list if it
+# is under 7 days old and shows its national prices on /fertilizer/ until the next check; otherwise nothing from DIT is
+# shown. If a fresh list can't be read safely, or the check fails, it opens a GitHub issue (GitHub emails the owner).
+on:
+  schedule:
+    - cron: '17 2 * * 6'    # Saturday 09:17 Bangkok
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: prices             # same group as the daily price update, so the two never push at once
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -r pipeline/requirements.txt numpy pillow
+      - name: OCR tools (Thai)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq tesseract-ocr tesseract-ocr-tha poppler-utils
+      - name: Tests
+        run: python3 tests/test_dit_weekly.py && python3 tests/test_fert_local.py
+      - name: Check DIT and rebuild the fertilizer data
+        run: python3 pipeline/dit_weekly.py && python3 pipeline/fertilizer.py --no-fetch
+      - name: Commit
+        run: |
+          git config user.name "rice.ag price bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add data src/static/data
+          if git diff --cached --quiet; then echo "no changes"; exit 0; fi
+          git commit -m "DIT fertilizer check $(date -u +%Y-%m-%d)"
+          git pull --rebase
+          git push
+      - name: Alert by GitHub issue
+        if: hashFiles('alert.md') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          title="$(head -1 alert.md | sed 's/^# //')"
+          open=$(gh issue list --state open --search "\"$title\" in:title" --json number --jq 'length')
+          if [ "$open" = "0" ]; then gh issue create --title "$title" --body-file alert.md --assignee IAruI; else echo "already open"; fi

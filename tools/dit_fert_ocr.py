@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 """Read a DIT "recommended retail price of chemical fertilizer" announcement (scanned PDF) into data/dit_fert.json.
+pipeline/dit_weekly.py runs this every Saturday with the layouts in data/dit_layouts.json; run it by hand only when
+that check reports a list it couldn't read (a new table layout).
 
 The Office of the Central Committee on Prices (สำนักงาน กกร., Department of Internal Trade) publishes these as
 scanned tables: 77 provinces x formulas x brands, baht per 50 kg bag. They are images, so this needs
@@ -156,7 +158,9 @@ def main():
     ap.add_argument('pdf'); ap.add_argument('--no', type=int, required=True); ap.add_argument('--date', required=True)
     ap.add_argument('--url', default=''); ap.add_argument('--layout', action='append', required=True)
     ap.add_argument('--first-page', type=int, default=3)
+    ap.add_argument('--out', default=str(OUT), help='file to write (the Saturday check reads into a scratch copy first)')
     a = ap.parse_args()
+    out = Path(a.out)
     layouts = [parse_layout(s) for s in a.layout]
     with tempfile.TemporaryDirectory() as tmp:
         subprocess.run(['pdftoppm', '-r', '300', '-f', str(a.first_page), '-png', a.pdf, f'{tmp}/p'], check=True)
@@ -194,12 +198,12 @@ def main():
         k = kms.get(th, [])
         km = k[0] if len(set(k)) == 1 else (min(k, key=lambda x: abs(x - 50 * deltas[th] - 100)) if k else None)
         prov[SLUG[th]] = [deltas[th], km]
-    store = json.loads(OUT.read_text(encoding='utf-8')) if OUT.exists() else {'announcements': []}
+    store = json.loads(out.read_text(encoding='utf-8')) if out.exists() else {'announcements': []}
     ann = [x for x in store['announcements'] if x['no'] != a.no or x['date'][:4] != a.date[:4]]
     ann.append(dict(no=a.no, date=a.date, url=a.url, base=base, prov=prov))
     store['announcements'] = sorted(ann, key=lambda x: x['date'])
-    OUT.write_text(json.dumps(store, ensure_ascii=False, indent=1), encoding='utf-8')
-    print(f'wrote {OUT}: No.{a.no} {a.date}, {len(base)} formulas, {len(prov)} provinces')
+    out.write_text(json.dumps(store, ensure_ascii=False, indent=1), encoding='utf-8')
+    print(f'wrote {out}: No.{a.no} {a.date}, {len(base)} formulas, {len(prov)} provinces')
 
 
 if __name__ == '__main__':
