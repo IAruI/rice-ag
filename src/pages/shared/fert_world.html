@@ -32,7 +32,7 @@
     </div>
 
     {% if X.thai %}
-    <p class="fert-mini card">{% if th %}ราคาหน้าร้านในไทย สูตร {{ X.thai.npk }} กระสอบ 50 กก. ราว <b>{{ X.thai.median | pxnum }} บาท</b> เทียบราคาโลกที่ราว {{ X.w.thb_bag | pxnum }} บาท ส่วนต่างรวมค่าขนส่งและกำไรของผู้นำเข้าและร้านค้า{% else %}In Thai shops a 50 kg bag of {{ X.thai.npk }} costs about <b>{{ X.thai.median | pxnum }} baht</b>, against about {{ X.w.thb_bag | pxnum }} baht at the world price; the gap covers shipping and the importer's and shop's margins.{% endif %}
+    <p class="fert-mini card">{% if th %}{{ 'ราคาขายส่งกรุงเทพฯ' if X.thai.src == 'oae' else 'ราคาขายปลีกในไทย' }} สูตร {{ X.thai.npk }} กระสอบ 50 กก. ราว <b>{{ X.thai.median | pxnum }} บาท</b> เทียบราคาโลกที่ราว {{ X.w.thb_bag | pxnum }} บาท ส่วนต่างรวมค่าขนส่งและกำไรของผู้นำเข้า{{ '' if X.thai.src == 'oae' else 'และร้านค้า' }}{% else %}{% if X.thai.src == 'oae' %}Wholesale in Bangkok{% else %}At retail in Thailand{% endif %} a 50 kg bag of {{ X.thai.npk }} costs about <b>{{ X.thai.median | pxnum }} baht</b>, against about {{ X.w.thb_bag | pxnum }} baht at the world price; the gap covers shipping and the importer's{{ '' if X.thai.src == 'oae' else " and shop's" }} margins.{% endif %}
       <a href="{{ prefix }}/fertilizer/{{ X.thai.npk }}/">{{ ('ราคาปุ๋ย ' ~ X.thai.npk ~ ' ในไทย') if th else (X.thai.npk ~ ' prices in Thailand') }} →</a></p>
     {% endif %}
 

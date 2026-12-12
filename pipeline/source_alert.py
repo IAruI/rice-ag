@@ -32,8 +32,12 @@ EXPECT = {
     'wb': ('World Bank Pink Sheet (rice, monthly)', 75),
     'fx': ('ECB exchange rate', 7),
     'fert_wb': ('World Bank Pink Sheet (fertilizer, monthly)', 75),
+    # OAE posts month M around the 18th of M+1, so its newest figure is normally 48-80 days old; MOC after the 20th
+    'fert_oae': ('OAE Bangkok wholesale fertilizer prices (the main fertilizer price)', 85),
+    'fert_moc': ('Ministry of Commerce fertilizer import statistics', 85),
     'coop_thabo': ('Tha Bo co-op fertilizer price list', 45),
 }
+MONTHLY = {'fao', 'ers', 'wb', 'fert_wb', 'fert_oae', 'fert_moc'}   # figures dated the 1st of the month they cover
 
 
 def newest(store):
@@ -63,8 +67,13 @@ def check(now=None, raw=RAW, prices=PRICES):
             continue
         last = newest(store)
         if last and (now.date() - dt.date.fromisoformat(last[:10])).days > gap:
-            problems.append(f'- **{name}**: nothing new since {fdate(last)} (expected at least every {gap} days). '
-                            'The fetch itself works, so either the source paused or its page changed.')
+            if src in MONTHLY:
+                month = dt.date.fromisoformat(last[:10]).strftime('%B %Y')
+                problems.append(f'- **{name}**: the newest figure is still for {month}; the next month is overdue. '
+                                'The fetch itself works, so either the source is late or its page changed.')
+            else:
+                problems.append(f'- **{name}**: nothing new since {fdate(last)} (expected at least every {gap} days). '
+                                'The fetch itself works, so either the source paused or its page changed.')
     if prices.exists():
         stale = json.loads(prices.read_text(encoding='utf-8')).get('stale') or {}
         for sid, last in sorted(stale.items()):

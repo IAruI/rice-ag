@@ -2,11 +2,17 @@
 
 {% macro age(d, lang) -%}{% set n = d | daysago %}{% if n is none %}{% elif n <= 0 %}{{ 'วันนี้' if lang == 'th' else 'today' }}{% elif n < 45 %}{{ n }} {{ 'วันก่อน' if lang == 'th' else ('day ago' if n == 1 else 'days ago') }}{% else %}{{ (n / 30.4) | round | int }} {{ 'เดือนก่อน' if lang == 'th' else 'months ago' }}{% endif %}{%- endmacro %}
 
-{# one line under a page title: where the shop prices come from #}
+{# one line under a page title: where the prices come from #}
 {% macro basis_note(F, lang, world=True) %}
-{% set th = lang == 'th' %}{% set b = F.basis %}
-<p class="fine">{% if b and b.date %}{% if th %}ราคาหน้าร้านจากรายการราคาของ{{ b.name_th }} ({{ b.area_th }}) อัปเดต {{ b.date | pxdate(lang) }} rice.ag ตรวจทุกวัน{% else %}Shop prices from the {{ b.name_en }} price list ({{ b.area_en }}), updated {{ b.date | pxdate(lang) }}; rice.ag checks it daily{% endif %}{% endif %}{% if world %} · {{ 'ราคาโลกจากธนาคารโลก' if th else 'world prices from the World Bank' }}{% endif %}</p>
+{% set th = lang == 'th' %}{% set b = F.basis %}{% set N = F.national %}
+<p class="fine">{% if N %}{% if th %}ราคาหลัก: ราคาขายส่งกรุงเทพฯ จากสำนักงานเศรษฐกิจการเกษตร เดือน{{ N.month | pxmonth(lang) }} (เผยแพร่ {{ N.published | pxdate(lang) }} ประกาศเดือนละครั้ง) · ราคาขายปลีก: รายการราคาของ{{ b.name_th }} ({{ b.area_th }}) อัปเดต {{ b.date | pxdate(lang) }}{% else %}Main prices: Bangkok wholesale, Office of Agricultural Economics, {{ N.month | pxmonth(lang) }} (published {{ N.published | pxdate(lang) }}; monthly) · Retail: {{ b.name_en }} price list ({{ b.area_en }}), updated {{ b.date | pxdate(lang) }}{% endif %}{% elif b and b.date %}{% if th %}ราคาหน้าร้านจากรายการราคาของ{{ b.name_th }} ({{ b.area_th }}) อัปเดต {{ b.date | pxdate(lang) }} rice.ag ตรวจทุกวัน{% else %}Shop prices from the {{ b.name_en }} price list ({{ b.area_en }}), updated {{ b.date | pxdate(lang) }}; rice.ag checks it daily{% endif %}{% endif %}{% if world %} · {{ 'ราคาโลกจากธนาคารโลก' if th else 'world prices from the World Bank' }}{% endif %}</p>
 {% endmacro %}
+
+{# a formula's headline price: which source and month #}
+{% macro fsrc(f, lang) -%}
+{%- set th = lang == 'th' -%}
+{%- if f.src == 'oae' %}{{ 'ขายส่ง กทม.' if th else 'Bangkok wholesale' }} · {{ f.month | pxmonth(lang) }}{% else %}{{ 'ปลีก สหกรณ์ท่าบ่อ' if th else 'Tha Bo co-op retail' }}{% endif -%}
+{%- endmacro %}
 
 {# DIT recommended retail prices, national range per formula: only present while the Saturday check finds a list under 7 days old #}
 {% macro dit_table(L, lang, only=None) %}
@@ -25,7 +31,9 @@
 {% macro sources(L, F, lang, prefix) %}
 {% set th = lang == 'th' %}
 <ul class="fl-src">
-  {% if L.coop %}<li><b>{{ L.coop.name_th if th else L.coop.name_en }}</b> ({{ L.coop.area_th if th else L.coop.area_en }}) · {{ 'อัปเดต' if th else 'updated' }} {{ L.coop.date | pxdate(lang) }} ({{ age(L.coop.date, lang) }}) · {{ 'ราว 2 ครั้งต่อเดือน rice.ag ดึงอัตโนมัติทุกวัน' if th else 'about twice a month; rice.ag checks it daily' }} · <a href="{{ L.coop.url }}" rel="nofollow">{{ 'ที่มา' if th else 'source' }}</a></li>{% endif %}
+  {% if F.national %}<li><b>{{ 'สำนักงานเศรษฐกิจการเกษตร (สศก.) ราคาขายส่งกรุงเทพฯ' if th else 'Office of Agricultural Economics (OAE), Bangkok wholesale prices' }}</b> · {{ F.national.month | pxmonth(lang) }} · {{ 'รายเดือน ประกาศราวสัปดาห์ที่ 3 ของเดือนถัดไป rice.ag ดึงอัตโนมัติทุกวัน' if th else 'monthly, posted around the third week of the next month; rice.ag checks it daily' }} · <a href="{{ F.national.url }}" rel="noopener">{{ 'ที่มา' if th else 'source' }}</a></li>{% endif %}
+  {% if F.imports %}<li><b>{{ 'กระทรวงพาณิชย์ สถิติการนำเข้า (ต้นทุนนำเข้าถึงท่าเรือ)' if th else 'Ministry of Commerce import statistics (landed cost)' }}</b> · {{ (F.imports.values() | first).month | pxmonth(lang) }} · {{ 'รายเดือน หลังวันที่ 20 ของเดือนถัดไป' if th else 'monthly, after the 20th of the next month' }} · <a href="https://tradereport.moc.go.th/opendata/importharmonizecountries" rel="noopener">{{ 'ที่มา' if th else 'source' }}</a></li>{% endif %}
+  {% if L.coop %}<li><b>{{ L.coop.name_th if th else L.coop.name_en }}</b> ({{ L.coop.area_th if th else L.coop.area_en }}) · {{ 'อัปเดต' if th else 'updated' }} {{ L.coop.date | pxdate(lang) }} ({{ age(L.coop.date, lang) }}) · {{ 'ราคาขายปลีก ทุก 2–4 สัปดาห์ rice.ag ดึงอัตโนมัติทุกวัน' if th else 'retail prices, every 2 to 4 weeks; rice.ag checks it daily' }} · <a href="{{ L.coop.url }}" rel="nofollow">{{ 'ที่มา' if th else 'source' }}</a></li>{% endif %}
   {% if F.world.urea %}<li><b>{{ 'ราคาโลก ธนาคารโลก' if th else 'World prices, World Bank' }}</b> · {{ F.world.urea.date | pxmonth(lang) }} · {{ 'รายเดือน' if th else 'monthly' }}</li>{% endif %}
   <li><b>{{ 'ราคาจำหน่ายปลีกแนะนำ กรมการค้าภายใน' if th else 'DIT recommended retail prices' }}</b> · {% if L.dit %}{{ 'ฉบับที่' if th else 'No.' }} {{ L.dit.no }}, {{ L.dit.date | pxdate(lang) }} ({{ age(L.dit.date, lang) }}){% else %}{{ 'ประกาศไม่มีกำหนดเวลา rice.ag ตรวจทุกวันเสาร์ และแสดงเฉพาะฉบับที่อายุไม่เกิน 7 วัน ตอนนี้ไม่มีฉบับใหม่' if th else 'published irregularly; rice.ag checks every Saturday and shows a list only while it is under 7 days old. No current list.' }}{% endif %}</li>
 </ul>

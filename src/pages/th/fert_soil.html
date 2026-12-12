@@ -24,9 +24,9 @@
     <h2>ราคาวันนี้ และค่าปุ๋ยรองพื้นต่อไร่</h2>
     <div class="table-scroll" tabindex="0"><table>
       <thead><tr><th>สูตร</th><th class="num">ราคากลาง/กระสอบ</th><th class="num">25 กก./ไร่</th><th class="num">30 กก./ไร่</th></tr></thead>
-      <tbody>{% for k in ['16-20-0', '18-20-0', '16-16-8', '15-15-15', '13-13-21', '16-8-8'] if k in fg.med %}<tr><td>{% if k in fg.pages %}<a href="{{ prefix }}/fertilizer/{{ k }}/">{{ k }}</a>{% else %}{{ k }}{% endif %}</td><td class="num">{{ fg.med[k] | pxnum }} บาท</td><td class="num">{{ (fg.med[k] / 2) | pxnum }} บาท</td><td class="num">{{ (fg.med[k] * 0.6) | pxnum }} บาท</td></tr>{% endfor %}</tbody>
+      <tbody>{% for k in ['16-20-0', '18-20-0', '16-16-8', '15-15-15', '13-13-21', '16-8-8'] if k in fg.med %}<tr><td>{% if k in fg.pages %}<a href="{{ prefix }}/fertilizer/{{ k }}/">{{ k }}</a>{% else %}{{ k }}{% endif %}</td><td class="num">{{ fg.med[k] | pxnum }}{% if fg.month_en and fg.src[k] == 'coop' %}*{% endif %} บาท</td><td class="num">{{ (fg.med[k] / 2) | pxnum }} บาท</td><td class="num">{{ (fg.med[k] * 0.6) | pxnum }} บาท</td></tr>{% endfor %}</tbody>
     </table></div>
-    <p class="fine">ราคากลางจากรายการราคาของสหกรณ์การเกษตรท่าบ่อ อัปเดต {{ fg.date_th }} · <a href="{{ prefix }}/fertilizer/rice/">คำนวณค่าปุ๋ยทั้งฤดูต่อไร่</a></p>
+    <p class="fine">{% if fg.month_th %}ราคาขายส่งกรุงเทพฯ สำนักงานเศรษฐกิจการเกษตร {{ fg.month_th }} · * ราคาขายปลีกของสหกรณ์การเกษตรท่าบ่อ อัปเดต {{ fg.date_th }}{% else %}ราคากลางจากรายการราคาของสหกรณ์การเกษตรท่าบ่อ อัปเดต {{ fg.date_th }}{% endif %} · <a href="{{ prefix }}/fertilizer/rice/">คำนวณค่าปุ๋ยทั้งฤดูต่อไร่</a></p>
     {% endif %}
 
     <h2>ไม่แน่ใจว่าดินเป็นแบบไหน</h2>

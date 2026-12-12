@@ -4,9 +4,14 @@
 Run after fetch_prices.py:  python3 pipeline/fertilizer.py             (pulls World Bank, then builds)
                             python3 pipeline/fertilizer.py --no-fetch  (rebuild from stored data only)
 
-Only sources that update themselves at least monthly are shown (Dec 2026 rule):
-  data/raw/coop_thabo.json     Tha Bo co-op (Nong Khai) shop price list, about twice a month (pipeline/coop_prices.py).
-                               Every Thai shop price on the site (formulas, brands, blend, rice cost) comes from it.
+Only sources that update themselves at least monthly are shown (Dec 2026 rule). Each formula's headline price comes
+from the most trusted source that has it:
+  data/raw/fert_oae.json       OAE Bangkok wholesale prices, 8 main formulas, monthly (pipeline/fert_sources.py).
+                               The headline for those 8, and the only basis for nutrient costs, blending and rice cost,
+                               so those comparisons are like for like. Not shown if the newest month is over OAE_STALE days old.
+  data/raw/coop_thabo.json     Tha Bo co-op (Nong Khai) shop price list, every 2-4 weeks (pipeline/coop_prices.py).
+                               Retail prices by brand for every formula; the headline only for formulas OAE doesn't cover.
+  data/raw/fert_moc.json       Ministry of Commerce import statistics: landed cost of urea, potash, 21-0-0, monthly.
   data/raw/fert_wb.json        World Bank Pink Sheet fertilizer history (urea, DAP, TSP, potash, phosphate rock), USD/t, monthly
   data/raw/fx.json             USD/THB (pulled by fetch_prices.py)
   src/static/data/prices.json  Thai paddy price (for "kg of paddy to buy a bag")
@@ -22,6 +27,9 @@ A failure here never touches the rice prices.
 import argparse, datetime as dt, io, json, re, statistics, sys, traceback
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import fert_sources as fs  # noqa: E402
+
 ROOT = Path(__file__).resolve().parent.parent
 RAW = ROOT / 'data' / 'raw'
 BRANDS = ROOT / 'data' / 'fert_brands.json'
@@ -35,6 +43,9 @@ WORLD = {'urea': ('Urea (46-0-0)', 'ยูเรีย (46-0-0)', 46, 0, 0),
          'kcl': ('Potash, potassium chloride (0-0-60)', 'โพแทสเซียมคลอไรด์ (0-0-60)', 0, 0, 60),
          'tsp': ('Triple superphosphate (0-46-0)', 'ทริปเปิลซูเปอร์ฟอสเฟต (0-46-0)', 0, 46, 0),
          'rock': ('Phosphate rock', 'หินฟอสเฟต', None, None, None)}
+OAE_STALE = 100      # days: OAE posts month M around the 18th of M+1, so its newest figure is normally 48-80 days old
+OAE_SRC = dict(src='oae', name_en='Office of Agricultural Economics (OAE)', name_th='สำนักงานเศรษฐกิจการเกษตร (สศก.)',
+               what_en='Bangkok wholesale prices', what_th='ราคาขายส่งกรุงเทพฯ', url='https://oae.go.th/home/article/469')
 OUTLIER = 0.35        # a board price this far from the same formula's median is shown but left out of the median
 BAG = 50              # kg, the standard Thai bag
 
@@ -189,10 +200,84 @@ def last(series):
     return d, series[d]
 
 
-def build(coop_store, names, wb_store, fx_store, prices):
+def month_add(d, k):
+    y, m = int(d[:4]), int(d[5:7]) + k
+    y, m = y + (m - 1) // 12, (m - 1) % 12 + 1
+    return f'{y}-{m:02d}-01'
+
+
+def national_block(oae_store, today):
+    """OAE's newest month per formula, in baht per 50 kg bag, with the change on the month and on the year."""
+    s = oae_store.get('series') or {}
+    if not s:
+        return None
+    month = max(max(v) for v in s.values() if v)
+    if (today - dt.date.fromisoformat(month)).days > OAE_STALE:
+        return None
+    out = {}
+    for npk, pts in s.items():
+        if not pts:
+            continue
+        d = max(pts)
+        if (today - dt.date.fromisoformat(d)).days > OAE_STALE:
+            continue      # a formula with no figure for months (dealers had none to sell) isn't shown as current
+        bag = round(pts[d] * BAG / 1000)
+        m1, y1 = pts.get(month_add(d, -1)), pts.get(month_add(d, -12))
+        out[npk] = dict(month=d, baht_t=pts[d], bag=bag, m1=round((pts[d] / m1 - 1) * 100, 1) if m1 else None,
+                        y1=round((pts[d] / y1 - 1) * 100, 1) if y1 else None,
+                        hist=[[a, round(v * BAG / 1000)] for a, v in sorted(pts.items())])
+    return dict(OAE_SRC, month=month, published=oae_store.get('published'), formulas=out) if out else None
+
+
+def imports_block(moc_store):
+    out = {}
+    for key, pts in (moc_store.get('series') or {}).items():
+        if not pts:
+            continue
+        d = max(pts)
+        r = pts[d]
+        y1 = pts.get(month_add(d, -12))
+        out[key] = dict(month=d, npk=fs.MOC_HS[key][1], t=r['t'], thb_t=r['thb_t'], usd_t=r['usd_t'], bag=round(r['thb_t'] * BAG / 1000),
+                        y1=round((r['thb_t'] / y1['thb_t'] - 1) * 100, 1) if y1 else None,
+                        hist=[[a, v['thb_t']] for a, v in sorted(pts.items())])
+    return out
+
+
+def headline(national, coop):
+    """One list of formulas. OAE's 8 first, priced at OAE wholesale, each carrying the co-op's retail prices for it;
+    then the formulas only the co-op lists, priced from the co-op. `retail` is always the co-op's view."""
+    by = {f['npk']: f for f in coop}
+    out = []
+    for f in coop:
+        f['src'] = 'coop'
+        f['retail'] = {k: f[k] for k in ('median', 'low', 'high', 'count')}
+    if national:
+        for npk in fs.OAE_FORMULAS:
+            x = national['formulas'].get(npk)
+            if not x:
+                continue
+            n, p, k = (int(v) for v in npk.split('-'))
+            c = by.pop(npk, None)
+            out.append(dict(npk=npk, n=n, p=p, k=k, nutrients=n + p + k, src='oae', month=x['month'], m1=x['m1'], y1=x['y1'],
+                            median=x['bag'], low=x['bag'], high=x['bag'], count=c['count'] if c else 0, shops=1 if c else 0,
+                            per_kg=round(x['bag'] / BAG, 2),
+                            per_nutrient=round(x['bag'] / (BAG * (n + p + k) / 100), 1) if n + p + k else None,
+                            retail=c['retail'] if c else None, items=c['items'] if c else []))
+    return out + [f for f in coop if f['npk'] in by]
+
+
+def retail_gap(formulas):
+    """How far the co-op's retail median sits above OAE wholesale, averaged over the formulas both have (percent)."""
+    g = [f['retail']['median'] / f['median'] - 1 for f in formulas if f['src'] == 'oae' and f.get('retail')]
+    return round(statistics.mean(g) * 100) if len(g) >= 3 else None
+
+
+def build(coop_store, names, wb_store, fx_store, prices, oae_store=None, moc_store=None, today=None):
+    today = today or dt.date.today()
     fx_d, fx = last(fx_store.get('series', {}).get('THB', {}))
     coop_date, items = coop_items(coop_store, names)
-    formulas = shop_formulas(items)
+    national = national_block(oae_store or {}, today)
+    formulas = headline(national, shop_formulas(items))
     basis = dict(COOP_SHOP, date=coop_date, shops=1) if coop_date else {}
     world = {}
     for key, s in wb_store.get('series', {}).items():
@@ -225,7 +310,9 @@ def build(coop_store, names, wb_store, fx_store, prices):
             if d in month_paddy and fxm.get(d):
                 hist.append([d, round(usd * fxm[d] * BAG / 1000 / statistics.mean(month_paddy[d]), 1)])
     return dict(generated=dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
-                basis=basis, formulas=formulas, nutrients=nutrient_costs(formulas),
+                basis=basis, national=national, imports=imports_block(moc_store or {}), formulas=formulas,
+                retail_gap=retail_gap(formulas),
+                nutrients=nutrient_costs([f for f in formulas if f['src'] == 'oae'] or formulas),
                 world=world, fx=dict(date=fx_d, thb=fx), paddy=dict(baht_per_kg=round(paddy_kg, 2) if paddy_kg else None,
                                                                     kg_per_urea_bag=per_bag, world_hist=hist),
                 status=wb_store.get('status', {}), local=local_block())
@@ -241,10 +328,34 @@ def local_block():
         return None
 
 
+def run_source(name, fn):
+    """Pull one official source into data/raw/<name>.json, recording success or the error; old data is kept."""
+    path = RAW / f'{name}.json'
+    store = load(path, {'series': {}})
+    st = store.setdefault('status', {})
+    st['last_attempt'] = dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+    try:
+        n = fn(store)
+        st['last_ok'] = st['last_attempt']; st['last_error'] = None
+        print(f'fertilizer: {name} ok, {n} new/changed points')
+    except Exception as e:
+        st['last_error'] = f'{type(e).__name__}: {e}'[:300]
+        print(f'fertilizer: {name} FAILED: {st["last_error"]}', file=sys.stderr)
+        traceback.print_exc()
+    path.write_text(json.dumps(store, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
+    return store
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--no-fetch', action='store_true')
+    ap.add_argument('--backfill', action='store_true', help='also read OAE history PDFs and MOC imports since 2024')
     a = ap.parse_args()
+    sys.path.insert(0, str(ROOT / 'pipeline'))
+    if not a.no_fetch:
+        from fetch_prices import get
+        run_source('fert_oae', lambda st: fs.fetch_oae(st, get, a.backfill))
+        run_source('fert_moc', lambda st: fs.fetch_moc(st, get, a.backfill))
     store = load(RAW / 'fert_wb.json', {'series': {}, 'status': {}})
     store.setdefault('series', {}); st = store.setdefault('status', {})
     if not a.no_fetch:
@@ -266,7 +377,7 @@ def main():
             except Exception:
                 traceback.print_exc()
     out = build(load(COOP, {}), load(BRANDS, {}).get('brands', {}), store, load(RAW / 'fx.json', {}),
-                load(OUT.parent / 'prices.json', {}))
+                load(OUT.parent / 'prices.json', {}), load(RAW / 'fert_oae.json', {}), load(RAW / 'fert_moc.json', {}))
     OUT.write_text(json.dumps(out, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
     remember_pages(out)
 
@@ -284,7 +395,9 @@ def remember_pages(out):
     new = {'formulas': sorted(f, key=lambda s: [int(n) for n in s.split('-')]), 'brands': sorted(b)}
     if new != seen:
         SEEN.write_text(json.dumps(new, indent=1) + '\n', encoding='utf-8')
-    print(f"fertilizer: {len(out['formulas'])} formulas, world series: {', '.join(out['world']) or 'none yet'}")
+    nat = out.get('national') or {}
+    print(f"fertilizer: {len(out['formulas'])} formulas ({len(nat.get('formulas', {}))} at OAE wholesale, {nat.get('month', 'none')}), "
+          f"imports: {', '.join(out.get('imports') or {}) or 'none'}, world series: {', '.join(out['world']) or 'none yet'}")
 
 
 if __name__ == '__main__':
