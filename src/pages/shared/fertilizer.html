@@ -26,13 +26,13 @@
       <a href="#imports">{{ 'ต้นทุนนำเข้า' if th else 'Import cost' }}</a> · <a href="#season">{{ 'เดือนไหนถูก' if th else 'Cheapest month' }}</a> ·
       <a href="#brands">{{ 'ยี่ห้อ' if th else 'Brands' }}</a> · <a href="#faq">{{ 'คำถาม' if th else 'Questions' }}</a></p>
 
-    <ul class="px-kg" aria-label="{{ 'ราคาปุ๋ยสูตรหลักต่อกระสอบ' if th else 'Main formulas, price per bag' }}">
+    <ul class="px-kg px-kg-4 px-kg-al" aria-label="{{ 'ราคาปุ๋ยสูตรหลักต่อกระสอบ' if th else 'Main formulas, price per bag' }}">
       {% for f in F.key %}
       <li class="card px-kgc">
         <span class="px-kgn"><a href="{{ prefix }}/fertilizer/{{ f.npk }}/">{{ f.npk }}</a>{% if f.npk in NAME %} <small>{{ fname(f.npk) }}</small>{% endif %}</span>
-        <span class="px-kgv"><b>{{ f.median | pxnum }}</b> {{ 'บาท/กระสอบ' if th else 'baht/bag' }}</span>
-        <span class="px-kgs">{{ fsrc(f, lang) }}{% if f.y1 is not none %} · {{ 'เทียบปีก่อน' if th else 'year' }} {{ f.y1 | pxpct }}{% endif %}</span>
-        {% if f.retail %}<span class="px-kgs">{{ 'ปลีก สหกรณ์ท่าบ่อ' if th else 'Co-op retail' }} {% if f.retail.count > 1 and f.retail.low != f.retail.high %}{{ f.retail.low | pxnum }}–{{ f.retail.high | pxnum }}{% else %}{{ f.retail.median | pxnum }}{% endif %}</span>{% endif %}
+        <span class="px-kgv"><b>{{ f.median | pxnum }}</b> <span class="px-kgu">{{ 'บาท/กระสอบ' if th else 'baht/bag' }}</span></span>
+        <span class="px-kgx"><span class="px-kgs">{{ fsrc(f, lang) }}{% if f.y1 is not none %} · {{ 'เทียบปีก่อน' if th else 'year' }} {{ f.y1 | pxpct }}{% endif %}</span>
+        {% if f.retail %}<span class="px-kgs">{{ 'ปลีก สหกรณ์ท่าบ่อ' if th else 'Co-op retail' }} {% if f.retail.count > 1 and f.retail.low != f.retail.high %}{{ f.retail.low | pxnum }}–{{ f.retail.high | pxnum }}{% else %}{{ f.retail.median | pxnum }}{% endif %}</span>{% endif %}</span>
       </li>
       {% endfor %}
     </ul>

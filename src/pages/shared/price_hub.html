@@ -8,7 +8,7 @@
     <p class="fine">{{ 'อัปเดตข้อมูล' if th else 'Data updated' }}: {{ generated | pxdate(lang) }} · {{ 'rice.ag ตรวจทุกแหล่งข้อมูลทุกวัน' if th else 'rice.ag checks every source daily' }}</p>
 
     {% if fill.cards %}
-    <ul class="px-kg" aria-label="{{ 'ราคาข้าวเปลือกต่อกิโลกรัม' if th else 'Paddy prices per kilo' }}">
+    <ul class="px-kg px-kg-al" aria-label="{{ 'ราคาข้าวเปลือกต่อกิโลกรัม' if th else 'Paddy prices per kilo' }}">
       {% for c in fill.cards %}
       <li class="card px-kgc">
         <span class="px-kgn">{{ c.th if th else c.en }}</span>

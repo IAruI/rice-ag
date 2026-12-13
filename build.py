@@ -167,7 +167,7 @@ def fert_lead(F, lang):
 FERT = load_fert()
 
 # The LINE Official Account's add-friend link (https://line.me/R/ti/p/@yourid). Empty: the LINE strip is not shown.
-LINE_ADD_URL = ''
+LINE_ADD_URL = 'https://line.me/R/ti/p/@773nogdb'  # rice.ag LINE OA add-friend link
 SRC_TAG = {'trea': 'TREA', 'dit': 'DIT', 'vfa': 'VFA', 'fao': 'FAO', 'ers': 'USDA', 'usda': 'USDA', 'wb': 'World Bank'}
 
 

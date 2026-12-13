@@ -18,7 +18,7 @@
   /* type */
   --font-head:"Anuphan","IBM Plex Sans Thai Looped",system-ui,-apple-system,"Leelawadee UI",sans-serif;
   --font-body:"IBM Plex Sans Thai Looped","Anuphan",system-ui,-apple-system,"Leelawadee UI",sans-serif;
-  --font-num:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+  --font-num:"IBM Plex Mono","IBM Plex Sans Thai Looped","Anuphan",ui-monospace,Menlo,Consolas,monospace;
   --radius-ctl:4px;          /* buttons, inputs, sheets: crisp, never pills */
   --tap:48px;                /* minimum tap height on phones */
 
