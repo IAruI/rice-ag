@@ -1,7 +1,9 @@
 """Draw the LINE rich menu image (the always-visible buttons under the chat). Run: python3 linebot/make_richmenu.py
 
-Writes linebot/richmenu.png at LINE's full size, 2500 x 1686: four big cards, two by two. Uses the site's Thai font
-and colours. The cards line up with the tap areas in richmenu.py and with the number shortcuts 1-4.
+Writes linebot/richmenu.png at LINE's full size, 2500 x 1686: four forest-green cards, two by two, each with a gold
+icon, a white title and a one-line note. Icons are masks in linebot/icons/ (white + alpha, recoloured here); text is
+Anuphan, the site's heading font (og/anuphan-*.ttf, OFL). The cards line up with the tap areas in richmenu.py,
+which split the image exactly in half each way.
 """
 from pathlib import Path
 
@@ -9,53 +11,57 @@ from PIL import Image, ImageDraw, ImageFont
 
 HERE = Path(__file__).resolve().parent
 FONT = HERE.parent / 'og'
+ICONS = HERE / 'icons'
 W, H = 2500, 1686
 COLS, ROWS = 2, 2
-BG, SURFACE, INK, GREEN, GOLD, LINE = '#F6F1E7', '#FFFDF8', '#1D261E', '#2E5B3A', '#A87A30', '#E2D8C6'
+MARGIN, GAP, RADIUS = 50, 50, 64       # the gap sits on the half-way lines, where the tap areas meet
+BG, CARD, GOLD, TITLE, NOTE = '#F5F0E4', '#295834', '#D1A34F', '#FFFFFF', '#EDE7D6'
 
-CARDS = [  # (number, title, subtitle, filled), left to right, top to bottom
-    ('1', 'ราคาข้าว', 'ข้าวเปลือกล่าสุด กรมการค้าภายใน', True),
-    ('2', 'เลือกพันธุ์', 'เลือกพันธุ์ข้าวที่รับทุกเช้า', False),
-    ('3', 'ราคาปุ๋ย', 'ปุ๋ยเคมี 8 สูตรหลัก', True),
-    ('4', 'rice.ag', 'กราฟและราคาย้อนหลัง', False),
+CARDS = [  # (icon, title, note), left to right, top to bottom; same order as the actions in richmenu.py
+    ('rice', 'ราคาข้าว', 'ข้าวเปลือกล่าสุด กรมการค้าภายใน'),
+    ('list', 'เลือกพันธุ์', 'เลือกพันธุ์ข้าวที่รับทุกเช้า'),
+    ('sack', 'ราคาปุ๋ย', 'ปุ๋ยเคมี 8 สูตรหลัก'),
+    ('chart', 'rice.ag', 'กราฟและราคาย้อนหลัง'),
 ]
 
 
-def font(size, bold=True):
-    return ImageFont.truetype(str(FONT / f'plex-sans-thai-{700 if bold else 500}.ttf'), size,
-                              layout_engine=ImageFont.Layout.RAQM)
+def font(size, weight=700):
+    return ImageFont.truetype(str(FONT / f'anuphan-{weight}.ttf'), size, layout_engine=ImageFont.Layout.RAQM)
 
 
-def fit(draw, text, max_w, size, bold=True, min_size=40):
-    while size > min_size and draw.textlength(text, font=font(size, bold)) > max_w:
+def fit(draw, text, max_w, size, weight=700, min_size=40):
+    while size > min_size and draw.textlength(text, font=font(size, weight)) > max_w:
         size -= 4
-    return font(size, bold)
+    return font(size, weight)
+
+
+def icon(name, box_h):
+    """The icon mask, scaled to box_h tall, painted gold."""
+    mask = Image.open(ICONS / f'{name}.png').getchannel('A')
+    w = round(mask.width * box_h / mask.height)
+    mask = mask.resize((w, box_h), Image.LANCZOS)
+    tile = Image.new('RGBA', mask.size, GOLD)
+    tile.putalpha(mask)
+    return tile
 
 
 def main():
     img = Image.new('RGB', (W, H), BG)
     d = ImageDraw.Draw(img)
-    cw, ch = W / COLS, H / ROWS
-    pad = 36
-    for i, (num, title, sub, filled) in enumerate(CARDS):
-        c, r_ = i % COLS, i // COLS
-        x0, x1 = round(c * cw) + pad, round((c + 1) * cw) - pad
-        y0, y1 = round(r_ * ch) + pad, round((r_ + 1) * ch) - pad
-        d.rounded_rectangle((x0, y0, x1, y1), radius=56, fill=GREEN if filled else SURFACE,
-                            outline=None if filled else LINE, width=6)
-        fg = SURFACE if filled else GREEN
+    cw = (W - 2 * MARGIN - (COLS - 1) * GAP) / COLS
+    ch = (H - 2 * MARGIN - (ROWS - 1) * GAP) / ROWS
+    for i, (ic, title, note) in enumerate(CARDS):
+        c, r = i % COLS, i // COLS
+        x0 = round(MARGIN + c * (cw + GAP)); x1 = round(x0 + cw)
+        y0 = round(MARGIN + r * (ch + GAP)); y1 = round(y0 + ch)
+        d.rounded_rectangle((x0, y0, x1, y1), radius=RADIUS, fill=CARD)
         cx = (x0 + x1) / 2
-        # number badge
-        r = 92
-        cy = y0 + 215
-        d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=GOLD)
-        d.text((cx, cy), num, font=font(130), fill=SURFACE, anchor='mm')
-        # title and subtitle
-        d.text((cx, y0 + 460), title, font=fit(d, title, x1 - x0 - 80, 150), fill=fg, anchor='mm')
-        d.text((cx, y0 + 630), sub, font=fit(d, sub, x1 - x0 - 80, 72, bold=False), fill=SURFACE if filled else INK,
-               anchor='mm')
+        tile = icon(ic, 330)
+        img.paste(tile, (round(cx - tile.width / 2), y0 + 64), tile)
+        d.text((cx, y0 + 520), title, font=fit(d, title, x1 - x0 - 120, 156), fill=TITLE, anchor='mm')
+        d.text((cx, y0 + 668), note, font=fit(d, note, x1 - x0 - 120, 78, weight=600), fill=NOTE, anchor='mm')
     out = HERE / 'richmenu.png'
-    img.save(out)
+    img.save(out, optimize=True)
     print(out, out.stat().st_size, 'bytes')
 
 
