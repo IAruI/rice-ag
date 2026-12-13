@@ -168,6 +168,7 @@ FERT = load_fert()
 
 # The LINE Official Account's add-friend link (https://line.me/R/ti/p/@yourid). Empty: the LINE strip is not shown.
 LINE_ADD_URL = 'https://line.me/R/ti/p/@773nogdb'  # rice.ag LINE OA add-friend link
+META_PIXEL_ID = '1845946646526078'  # Meta Pixel 'rice.ag', ad account 882943354741092; loaded on /line/ only, after consent
 SRC_TAG = {'trea': 'TREA', 'dit': 'DIT', 'vfa': 'VFA', 'fao': 'FAO', 'ers': 'USDA', 'usda': 'USDA', 'wb': 'World Bank'}
 
 
@@ -237,6 +238,11 @@ PAGES = [
          title={'en': 'Paddy moisture & drying shrink calculator | rice.ag', 'th': 'เครื่องคำนวณความชื้นข้าวเปลือกและน้ำหนักหายจากการอบ | rice.ag'},
          desc={'en': 'Calculate paddy weight after drying to 14% moisture, and back-calculate the true intake moisture from your drying records. Free, instant.',
                'th': 'คำนวณน้ำหนักข้าวเปลือกหลังอบแห้งถึงความชื้น 14% และย้อนคำนวณความชื้นจริงตอนรับซื้อจากบันทึกการอบ ฟรี ทันที'}),
+    dict(key='line', path='/line/', src='shared/line.html', section='line',
+         title={'en': 'Thai paddy prices on LINE every morning, free | rice.ag',
+                'th': 'ราคาข้าวเปลือกทาง LINE ทุกเช้า 7 โมง ฟรี | rice.ag'},
+         desc={'en': 'Get the latest Thai paddy prices from the Department of Internal Trade on LINE at 7:00 every morning, and fertilizer prices whenever you ask. Free.',
+               'th': 'รับราคาข้าวเปลือกล่าสุดจากกรมการค้าภายในทาง LINE ทุกเช้า 7 โมง เลือกพันธุ์ข้าวได้ และกดดูราคาปุ๋ยได้ทุกเมื่อ ฟรี'}),
     dict(key='learn', path='/learn/', src='learn', section='learn',
          title={'en': 'Learn: rice quality, grading & processing | rice.ag', 'th': 'ความรู้: คุณภาพข้าว การจำแนกเกรด และการแปรรูป | rice.ag'},
          desc={'en': 'Practical guides on rice grading, broken rice, moisture and drying, and noodle rice varieties, written by people who mill rice.',
@@ -605,6 +611,9 @@ def main():
             if p['key'] == 'prices':
                 ctx['pcards'] = pv.cards(PRICES, ['white', 'napi', 'glu', 'hm', 'pathum'], lang)
                 ctx['strip'] = home_strip(lang, ctx['pcards'])
+            if p['key'] == 'line':
+                # the sample message is the bot's own format, so it is Thai on both language versions
+                ctx.update(msg_cards=pv.cards(PRICES, ['white', 'napi', 'glu', 'hm', 'pathum'], 'th'), pixel_id=META_PIXEL_ID)
             if p['key'] == 'moisture':
                 _r = [x for x in (pp.stats(PRICES, k) for k in ('dit_paddy', 'dit_paddy_hm', 'dit_paddy_glu')) if x and x['thb']]
                 ctx['paddy_now'] = dict(d=pp.fdate(_r[0]['date'], lang), rows=[dict(th=x['th'], en=x['en'], kg=pp.kg(x['thb'])) for x in _r]) if _r else None

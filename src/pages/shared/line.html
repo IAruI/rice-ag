@@ -1,0 +1,105 @@
+{# Landing page for the LINE Official Account, the target of Facebook/Instagram ads.
+   The Meta Pixel runs here only, and only after the visitor taps "accept" (PDPA). #}
+{% set th = lang == 'th' %}
+{% set lid = line_add.rsplit('/', 1)[-1] %}
+<section class="article ln">
+  <div class="wrap">
+    <div class="ln-hero">
+      <div class="ln-copy">
+        <h1>{{ 'ราคาข้าวเปลือกทาง LINE ทุกเช้า 7 โมง' if th else 'Thai paddy prices on LINE, every morning at 7:00' }}</h1>
+        <p class="lead">{% if th %}ฟรี ราคาข้าวเปลือกล่าสุดจากกรมการค้าภายใน ส่งถึง LINE ของคุณทุกเช้า เลือกเฉพาะพันธุ์ที่ปลูกได้ และกดดูราคาปุ๋ยได้ทุกเมื่อ{% else %}Free. The latest paddy prices from Thailand's Department of Internal Trade, sent to your LINE every morning. Pick only the varieties you grow, and check fertilizer prices whenever you like. Messages are in Thai.{% endif %}</p>
+        {% if line_add %}
+        <a class="btn btn-lineoa ln-cta" href="{{ line_add }}" rel="noopener" data-ln-add>{{ 'เพิ่มเพื่อนใน LINE' if th else 'Add on LINE' }}</a>
+        <p class="fine ln-id">LINE ID <b class="n">{{ lid }}</b> · {{ 'ฟรี ไม่มีค่าใช้จ่าย' if th else 'free' }}</p>
+        {% endif %}
+      </div>
+      {% if line_add %}
+      <figure class="ln-qr">
+        <img src="/static/img/line-qr.svg?v={{ ver }}" width="168" height="168" alt="{{ 'QR code เพิ่มเพื่อน LINE ' if th else 'QR code to add LINE ' }}{{ lid }}">
+        <figcaption>{{ 'ใช้คอมพิวเตอร์อยู่? สแกนด้วยกล้องมือถือ' if th else 'On a computer? Scan with your phone camera' }}</figcaption>
+      </figure>
+      {% endif %}
+    </div>
+
+    <h2>{{ 'สิ่งที่ได้รับ' if th else 'What you get' }}</h2>
+    <dl class="ln-points">
+      <div><dt>{{ 'ทุกเช้า 7:00 น.' if th else 'Every morning, 7:00' }}</dt>
+        <dd>{{ 'ราคาข้าวเปลือก 5 ชนิด เป็นบาทต่อกิโลกรัมและต่อตัน พร้อมขึ้นหรือลงจากราคาครั้งก่อน เลือกรับเฉพาะพันธุ์ที่ต้องการได้' if th else 'Five paddy prices in baht per kilo and per tonne, with the change since the last price. Choose only the varieties you want.' }}</dd></div>
+      <div><dt>{{ 'ราคาปุ๋ย กดดูได้ทุกเมื่อ' if th else 'Fertilizer prices on demand' }}</dt>
+        <dd>{{ 'ราคาปุ๋ย 8 สูตรหลัก บาทต่อกระสอบ 50 กก. จากสำนักงานเศรษฐกิจการเกษตร อัปเดตเดือนละครั้ง' if th else 'Eight main formulas in baht per 50 kg bag, from the Office of Agricultural Economics, updated monthly.' }}</dd></div>
+      <div><dt>{{ 'หยุดรับได้ทุกเมื่อ' if th else 'Stop any time' }}</dt>
+        <dd>{{ 'พิมพ์ 0 ในแชตเพื่อหยุดรับราคาตอนเช้า' if th else 'Type 0 in the chat to stop the morning prices.' }}</dd></div>
+    </dl>
+
+    {% if msg_cards %}
+    <h2>{{ 'ตัวอย่างข้อความ ราคาล่าสุด' if th else 'Sample message, latest prices' }}</h2>
+    <div class="ln-msg" lang="th">
+      <p>🌾 ราคาข้าวเปลือก (ข้าวแห้ง ความชื้น 15%)<br>ราคา ณ วันที่ {{ msg_cards[0].date | pxdate('th') }}</p>
+      {% for c in msg_cards %}
+      <p>{{ c.full }}<br><span class="n">{{ '%.2f' | format(c.kg) }}</span> บาท/กก. · ตันละ <span class="n">{{ '{:,.0f}'.format(c.t) }}</span> บาท</p>
+      {% endfor %}
+      <p>ที่มา: กรมการค้าภายใน</p>
+    </div>
+    <p class="fine">{% if th %}ราคาอ้างอิงขายส่ง ข้าวแห้งความชื้น 15% โรงสีอาจรับซื้อต่ำกว่านี้ตามความชื้นและคุณภาพ · <a href="{{ prefix }}/">ดูราคาทั้งหมดบนเว็บ</a>{% else %}Wholesale reference prices for dry paddy at 15% moisture; mills may pay less for wetter or lower-quality paddy. <a href="{{ prefix }}/">See all prices on the website</a>.{% endif %}</p>
+    {% endif %}
+
+    {% if line_add %}
+    <p><a class="btn btn-lineoa" href="{{ line_add }}" rel="noopener" data-ln-add>{{ 'เพิ่มเพื่อนใน LINE' if th else 'Add on LINE' }}</a></p>
+    {% endif %}
+
+    {% if pixel_id %}
+    <div class="ln-privacy" id="privacy">
+      <h2>{{ 'คุกกี้และความเป็นส่วนตัว' if th else 'Cookies and privacy' }}</h2>
+      {% if th %}
+      <p>หน้านี้มี Meta Pixel ของบริษัท Meta (Facebook) ซึ่งทำงานเฉพาะเมื่อคุณกด "ยอมรับ" ใช้เพื่อนับว่ามีคนมาจากโฆษณาบน Facebook และ Instagram กี่คน และกี่คนกดปุ่มเพิ่มเพื่อน LINE Meta อาจเชื่อมการเข้าชมหน้านี้กับบัญชี Facebook ของคุณตาม<a href="https://www.facebook.com/privacy/policy/" rel="noopener">นโยบายความเป็นส่วนตัวของ Meta</a> rice.ag เห็นเพียงตัวเลขรวม ไม่เห็นว่าเป็นใคร หน้าอื่นของ rice.ag ไม่มี Meta Pixel</p>
+      <p>ถ้าไม่ยอมรับ หน้านี้และ LINE ยังใช้ได้ตามปกติ เปลี่ยนใจได้ทุกเมื่อด้วยปุ่มด้านล่าง สอบถามเรื่องข้อมูลส่วนบุคคลได้ทาง LINE {{ lid }}</p>
+      {% else %}
+      <p>This page has a Meta Pixel, from Meta (Facebook), which runs only if you tap "Accept". It counts how many people arrive from Facebook and Instagram ads and how many tap the LINE add-friend button. Meta may link your visit to your Facebook account under <a href="https://www.facebook.com/privacy/policy/" rel="noopener">Meta's privacy policy</a>. rice.ag sees only totals, never who you are. No other rice.ag page has the Meta Pixel.</p>
+      <p>If you decline, this page and LINE work as normal. Change your mind any time with the button below. For questions about your personal data, message us on LINE {{ lid }}.</p>
+      {% endif %}
+      <p><button type="button" class="btn btn-ghost btn-sm" data-consent-open>{{ 'ตั้งค่าคุกกี้' if th else 'Cookie settings' }}</button> <span class="fine" data-consent-state></span></p>
+    </div>
+    {% endif %}
+  </div>
+</section>
+
+{% if pixel_id %}
+<div class="consent" id="consent" role="region" aria-label="{{ 'การใช้คุกกี้' if th else 'Cookie consent' }}" hidden>
+  <div class="wrap">
+    <p>{% if th %}หน้านี้ใช้คุกกี้ของ Meta (Facebook) เพื่อนับคนที่มาจากโฆษณา ใช้เฉพาะหน้านี้ <a href="#privacy">รายละเอียด</a>{% else %}This page uses Meta (Facebook) cookies to count visitors from ads, on this page only. <a href="#privacy">Details</a>{% endif %}</p>
+    <div class="consent-b">
+      <button type="button" class="btn" data-c="no">{{ 'ไม่ยอมรับ' if th else 'Decline' }}</button>
+      <button type="button" class="btn" data-c="yes">{{ 'ยอมรับ' if th else 'Accept' }}</button>
+    </div>
+  </div>
+</div>
+<script>
+(function(){
+  var ID='{{ pixel_id }}',KEY='riceag-consent-meta',th={{ 'true' if th else 'false' }},loaded=false;
+  var bar=document.getElementById('consent'),state=document.querySelector('[data-consent-state]');
+  function get(){try{return localStorage.getItem(KEY)}catch(e){return null}}
+  function put(v){try{localStorage.setItem(KEY,v)}catch(e){}}
+  function label(c){if(state)state.textContent=c==='yes'?(th?'ตอนนี้: ยอมรับ':'Now: accepted'):c==='no'?(th?'ตอนนี้: ไม่ยอมรับ':'Now: declined'):''}
+  function load(){
+    if(loaded)return;loaded=true;
+    !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};
+    if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;
+    s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
+    fbq('consent','grant');fbq('init',ID);fbq('track','PageView');
+  }
+  function revoke(){
+    if(loaded&&window.fbq)fbq('consent','revoke');
+    ['','; domain=rice.ag','; domain=.rice.ag'].forEach(function(d){document.cookie='_fbp=; Max-Age=0; path=/'+d});
+  }
+  function show(on){bar.hidden=!on;document.body.classList.toggle('consent-open',on)}
+  var c=get();label(c);
+  if(c==='yes'){load()}else if(c!=='no'){show(true)}
+  bar.querySelector('[data-c="yes"]').addEventListener('click',function(){put('yes');label('yes');show(false);if(loaded)fbq('consent','grant');else load()});
+  bar.querySelector('[data-c="no"]').addEventListener('click',function(){put('no');label('no');show(false);revoke()});
+  document.querySelectorAll('[data-consent-open]').forEach(function(b){b.addEventListener('click',function(){show(true)})});
+  // Counts taps on the add-friend button (Meta "Lead"), not confirmed adds: LINE does not report back who added.
+  document.querySelectorAll('[data-ln-add]').forEach(function(a){a.addEventListener('click',function(){
+    if(loaded&&get()==='yes'&&window.fbq)fbq('track','Lead',{content_name:'LINE add friend'})})});
+})();
+</script>
+{% endif %}
