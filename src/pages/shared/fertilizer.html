@@ -1,5 +1,6 @@
 {% from '_px.html' import hub_links, fert_nav %}
 {% from '_fl.html' import basis_note, dit_table, sources, fsrc %}
+{% from '_paddy.html' import line_strip %}
 {% set th = lang == 'th' %}
 {% set F = fert %}
 {% set NAME = {
@@ -36,6 +37,7 @@
       {% endfor %}
     </ul>
     <p class="fine">{% if F.national %}{% if th %}กระสอบ 50 กก. ราคาหลักคือราคาขายส่งกรุงเทพฯ ของสำนักงานเศรษฐกิจการเกษตร (หาร 20 จากราคาต่อตัน) ราคาที่ชาวนาจ่ายที่ร้านสูงกว่า{% if F.retail_gap %} ในรายการของสหกรณ์ท่าบ่อสูงกว่าโดยเฉลี่ย {{ F.retail_gap }}%{% endif %}{% else %}50 kg bags. The main price is the Office of Agricultural Economics' Bangkok wholesale price (its baht per tonne divided by 20). Farmers pay more at the shop{% if F.retail_gap %}: on the Tha Bo co-op's list, {{ F.retail_gap }}% more on average{% endif %}.{% endif %}{% else %}{{ 'กระสอบ 50 กก. ราคากลาง (มัธยฐาน) ของทุกยี่ห้อในรายการราคาสหกรณ์' if th else '50 kg bags. The middle (median) price across the brands on the co-op list.' }}{% endif %}</p>
+    {{ line_strip(line_add, th) }}
 
     {% if F.local %}{% set L = F.local %}
     <h2 id="sources">{{ 'ราคาเหล่านี้มาจากไหน' if th else 'Where these prices come from' }}</h2>
