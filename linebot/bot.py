@@ -264,14 +264,19 @@ class Bot:
             if not cur:                       # new followers get every variety until they narrow it
                 cur = list(IDS)
                 self.store.update(uid, varieties=cur, active=True)
-            what = ('ครบทุกพันธุ์: ' + ', '.join(LABEL[i] for i in IDS)) if cur == IDS else ('พันธุ์ที่เลือกไว้: ' + ', '.join(LABEL[i] for i in cur))
-            msgs = [text('สวัสดีครับ 🌾 RiceAG ส่งราคาข้าวเปลือกจากกรมการค้าภายในให้คุณทางไลน์ '
+            # Value first, no setup: today's rice prices and the fertilizer list right away, as free replies.
+            p, f = self.prices_or_none(), self.fert_or_none()
+            what = 'ครบทุกพันธุ์' if cur == IDS else 'พันธุ์ที่เลือกไว้: ' + ', '.join(LABEL[i] for i in cur)
+            below = ' และ'.join(x for x in ('ราคาข้าวเปลือก' if p else '', 'ราคาปุ๋ย' if f else '') if x)
+            msgs = [text('สวัสดีครับ 🌾 rice.ag ส่งราคาข้าวเปลือกจากกรมการค้าภายในให้ทาง LINE '
                          + schedule_text(self.mode, self.send_time)
-                         + f'\n\nตอนนี้รับ{what}'
-                         + '\nต้องการเฉพาะบางพันธุ์ แตะ "เลือกพันธุ์" ที่เมนูใต้แชท', help_items())]
-            p = self.prices_or_none()
+                         + (f'\nด้านล่างคือ{below}ล่าสุด' if below else '')
+                         + f'\n\nตอนนี้รับ{what} อยากได้เฉพาะบางพันธุ์ แตะ "เลือกพันธุ์" ใต้แชท')]
             if p:
                 msgs.append(price_message(p, cur))
+            if f:
+                msgs.append(fert_message(f))
+            msgs[-1]['quickReply'] = {'items': help_items()}   # LINE drops quick replies once a later message arrives
             self.reply(token, msgs)
         elif kind == 'unfollow':
             self.store.update(uid, active=False)
@@ -352,6 +357,15 @@ class Bot:
         last = meta.get('last_send_date') or '-'
         return (f'ผู้รับราคา: {len(subs)} คน\nข้อความเดือนนี้: {q}\n'
                 f'ส่งล่าสุด: {last} ({meta.get("last_sent", 0)} คน, ข้าม {meta.get("last_skipped", 0)} คน)')
+
+    def fert_or_none(self):
+        if not self.get_fert:
+            return None
+        try:
+            return self.get_fert()
+        except Exception as e:
+            self.log(f'fertilizer unavailable: {type(e).__name__}: {e}')
+            return None
 
     def prices_or_none(self):
         try:
