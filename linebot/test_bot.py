@@ -149,11 +149,13 @@ class Webhook(unittest.TestCase):
         m = self.send(ev('follow'))
         self.assertEqual(self.store.get('U1')['varieties'], bot.IDS)      # every variety by default
         self.assertTrue(self.store.get('U1')['active'])
-        self.assertEqual(len(m), 2)                                        # welcome, then today's prices
-        self.assertIn('ครบทุกพันธุ์', m[0]['text'])
+        self.assertEqual(len(m), 1)                                        # one welcome with today's prices
         self.assertIn('quickReply', m[0])
         for i in bot.IDS:
-            self.assertIn(prices()['items'][i]['name'], m[1]['text'])
+            self.assertIn(f"• {prices()['items'][i]['name']}:", m[0]['text'])
+        self.assertIn('ปุ๋ยยูเรีย 46-0-0', m[0]['text'])
+        self.assertIn('ทุกวัน เวลา 07:00 น.', m[0]['text'])
+        self.assertNotIn('ไม่ขายของ', m[0]['text'])
         for v in ('dit_paddy', 'dit_paddy_supan', 'dit_paddy_hm', 'dit_paddy_pathum'):
             m = self.send(pb(f'a=toggle&v={v}'))                         # tap to take a variety out
         self.assertEqual(self.store.get('U1')['varieties'], ['dit_paddy_glu'])
@@ -175,12 +177,24 @@ class Webhook(unittest.TestCase):
         self.send(pb('a=toggle&v=dit_paddy'), pb('a=all'))
         self.assertEqual(self.store.get('U1')['varieties'], bot.IDS)
 
+    def test_follow_without_fertilizer_data_still_welcomes(self):
+        def broken():
+            raise ValueError('no data')
+        line = FakeLine(limit=300, used=12)
+        bot.Bot(MemoryStore(), line, prices, log=lambda *a: None, get_fert=broken).handle({'events': [ev('follow')]})
+        m = line.replies[-1][1]
+        self.assertEqual(len(m), 1)
+        self.assertNotIn('ปุ๋ยยูเรีย', m[0]['text'])
+        self.assertIn(f"• {prices()['items']['dit_paddy_hm']['name']}:", m[0]['text'])
+        self.assertIn('quickReply', m[0])
+
     def test_returning_follower_keeps_their_choice(self):
         self.send(ev('follow'), pb('a=toggle&v=dit_paddy'))
         self.bot.handle({'events': [ev('unfollow')]})
         m = self.send(ev('follow'))
         self.assertNotIn('dit_paddy', self.store.get('U1')['varieties'])
-        self.assertIn('พันธุ์ที่เลือกไว้', m[0]['text'])
+        self.assertNotIn(f"• {prices()['items']['dit_paddy']['name']}:", m[0]['text'])   # only their varieties
+        self.assertIn(f"• {prices()['items']['dit_paddy_hm']['name']}:", m[0]['text'])
 
     def test_commands(self):
         self.send(ev('follow'))

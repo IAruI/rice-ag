@@ -155,6 +155,38 @@ def price_message(p, ids):
     return {'type': 'text', 'text': '\n'.join(lines)}
 
 
+WELCOME_ORDER = ['dit_paddy_hm', 'dit_paddy_pathum', 'dit_paddy_glu', 'dit_paddy', 'dit_paddy_supan']
+WELCOME_FERT = (('46-0-0', 'ปุ๋ยยูเรีย 46-0-0'), ('16-20-0', 'ปุ๋ยสูตร 16-20-0'))
+
+
+def welcome_message(p, f, ids, mode, send_time):
+    """One message for a new (or unblocking) follower: today's prices at a glance, then what happens next.
+    Built when they follow, so the numbers are always the latest. p or f may be None if a source is down."""
+    lines = ['สวัสดีครับพี่น้องชาวนา 🌾 ยินดีต้อนรับสู่ Rice.ag ราคาข้าว-ปุ๋ยครับ']
+    if p or f:
+        srcs = ' / '.join(x for x in ('กรมการค้าภายใน' if p else '', f['src'].split()[0] if f else '') if x)
+        lines += ['', f'📌 ราคาอ้างอิงล่าสุด ({srcs})']
+        if p:
+            items = [p['items'][i] for i in WELCOME_ORDER if i in chosen(ids)]
+            same = len({i['date'] for i in items}) == 1
+            if same:
+                lines.append(f'ข้าวเปลือกแห้ง ราคา ณ {thai_date(items[0]["date"])}')
+            for it in items:
+                lines.append(f'• {it["name"]}: {it["thb"] / 1000:,.2f} บ./กก. ({baht(it["thb"])} บ./ตัน)'
+                             + ('' if same else f' ณ {thai_date(it["date"])}'))
+        if f:
+            rows, where = dict(f['rows']), ('ขายส่ง กทม.' if 'ขายส่ง' in f['src'] else 'ขายปลีก')
+            for k, nm in WELCOME_FERT:
+                if k in rows:
+                    lines.append(f'• {nm} ({where}): {baht(rows[k])} บ./กระสอบ')
+            if f.get('month'):
+                lines.append(f'ปุ๋ย ราคาเดือน {TH_MONTHS[f["month"].month - 1]} {f["month"].year + 543}')
+    lines += ['', f'⏰ ระบบจะส่งราคาข้าวเปลือกให้ฟรี{schedule_text(mode, send_time)}',
+              '👇 แตะ 4 ปุ่มใหญ่ใต้แชท ดูราคาข้าว ราคาปุ๋ย หรือเลือกพันธุ์ข้าวได้ตลอด 24 ชม.',
+              '', '🛡️ ฟรี 100% ไม่ขอเลขบัตร ไม่ขอโอนเงิน']
+    return text('\n'.join(lines), help_items())
+
+
 # ---------- fertilizer (on request only; nothing to choose) ----------
 
 FERT_ORDER = ['46-0-0', '16-20-0', '16-16-8', '15-15-15', '13-13-21', '18-46-0', '0-0-60', '21-0-0']
@@ -264,14 +296,8 @@ class Bot:
             if not cur:                       # new followers get every variety until they narrow it
                 cur = list(IDS)
                 self.store.update(uid, varieties=cur, active=True)
-            what = ('ครบทุกพันธุ์: ' + ', '.join(LABEL[i] for i in IDS)) if cur == IDS else ('พันธุ์ที่เลือกไว้: ' + ', '.join(LABEL[i] for i in cur))
-            msgs = [text('สวัสดีครับ 🌾 RiceAG ส่งราคาข้าวเปลือกจากกรมการค้าภายในให้คุณทางไลน์ '
-                         + schedule_text(self.mode, self.send_time)
-                         + f'\n\nตอนนี้รับ{what}'
-                         + '\nต้องการเฉพาะบางพันธุ์ แตะ "เลือกพันธุ์" ที่เมนูใต้แชท', help_items())]
-            p = self.prices_or_none()
-            if p:
-                msgs.append(price_message(p, cur))
+            # Value first, no setup: one message with today's prices, built now so it is never stale (free reply).
+            msgs = [welcome_message(self.prices_or_none(), self.fert_or_none(), cur, self.mode, self.send_time)]
             self.reply(token, msgs)
         elif kind == 'unfollow':
             self.store.update(uid, active=False)
@@ -352,6 +378,15 @@ class Bot:
         last = meta.get('last_send_date') or '-'
         return (f'ผู้รับราคา: {len(subs)} คน\nข้อความเดือนนี้: {q}\n'
                 f'ส่งล่าสุด: {last} ({meta.get("last_sent", 0)} คน, ข้าม {meta.get("last_skipped", 0)} คน)')
+
+    def fert_or_none(self):
+        if not self.get_fert:
+            return None
+        try:
+            return self.get_fert()
+        except Exception as e:
+            self.log(f'fertilizer unavailable: {type(e).__name__}: {e}')
+            return None
 
     def prices_or_none(self):
         try:
