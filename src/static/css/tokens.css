@@ -1,0 +1,48 @@
+/* rice.ag design tokens: a Thai agricultural almanac and mill price board.
+   Flat paper, 1px hairline rules, forest ink, gold used sparingly for accents, LINE green only for the LINE button.
+   Every other stylesheet uses these names; change a colour here and it changes everywhere. */
+:root{
+  /* surfaces */
+  --bg-paper:#F7F5EE;        /* page canvas */
+  --bg-sheet:#FFFFFF;        /* tables, charts */
+  --bg-band:#EFECE2;         /* table header band, alternate rows, hover */
+  /* ink */
+  --brand-forest:#1E4D2B;    /* masthead, headings, active tabs, primary buttons */
+  --brand-forest-dark:#152419; /* body copy and price figures, readable in sunlight */
+  --ink-muted:#4E5B51;       /* units, basis, dates, sources */
+  --brand-gold:#C89B3C;      /* thin accent rules and selected-row marks only; never text on paper */
+  --rule-hairline:#D8D1C1;   /* 1px dividers */
+  --line-cta:#06C755;        /* the Add LINE button and nothing else */
+  /* price change */
+  --up:#1B6B3A; --down:#A63228; --flat:#5F6861;
+  /* type */
+  --font-head:"Anuphan","IBM Plex Sans Thai Looped",system-ui,-apple-system,"Leelawadee UI",sans-serif;
+  --font-body:"IBM Plex Sans Thai Looped","Anuphan",system-ui,-apple-system,"Leelawadee UI",sans-serif;
+  --font-num:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+  --radius-ctl:4px;          /* buttons, inputs, sheets: crisp, never pills */
+  --tap:48px;                /* minimum tap height on phones */
+
+  /* names the rest of site.css already uses, mapped onto the tokens */
+  --bg:var(--bg-paper); --surface:var(--bg-sheet); --surface-2:var(--bg-band);
+  --ink:var(--brand-forest-dark); --muted:var(--ink-muted);
+  --green:var(--brand-forest); --green-2:var(--brand-forest-dark); --green-soft:var(--bg-band);
+  --gold:var(--brand-gold); --gold-ink:#7A5A18; --gold-soft:#F3EAD3;
+  --line:var(--rule-hairline); --danger:var(--down); --focus:#1E4D2B;
+  --radius:var(--radius-ctl); --shadow:none;
+  --serif:var(--font-head); --sans:var(--font-body); --mono:var(--font-num);
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg-paper:#111611; --bg-sheet:#182019; --bg-band:#1F2920; --brand-forest:#8FC79D; --brand-forest-dark:#ECEAE2;
+    --ink-muted:#A9B3A6; --brand-gold:#D8B06C; --rule-hairline:#2E392F; --gold-ink:#D8B06C; --gold-soft:#2C2618;
+    --up:#7CC593; --down:#FF8A80; --flat:#A4AEA1; --focus:#A9D7B3;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg-paper:#111611; --bg-sheet:#182019; --bg-band:#1F2920; --brand-forest:#8FC79D; --brand-forest-dark:#ECEAE2;
+  --ink-muted:#A9B3A6; --brand-gold:#D8B06C; --rule-hairline:#2E392F; --gold-ink:#D8B06C; --gold-soft:#2C2618;
+  --up:#7CC593; --down:#FF8A80; --flat:#A4AEA1; --focus:#A9D7B3;
+  color-scheme:dark;
+}

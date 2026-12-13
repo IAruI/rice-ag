@@ -166,6 +166,41 @@ def fert_lead(F, lang):
 
 FERT = load_fert()
 
+# The LINE Official Account's add-friend link (https://line.me/R/ti/p/@yourid). Empty: the LINE strip is not shown.
+LINE_ADD_URL = ''
+SRC_TAG = {'trea': 'TREA', 'dit': 'DIT', 'vfa': 'VFA', 'fao': 'FAO', 'ers': 'USDA', 'usda': 'USDA', 'wb': 'World Bank'}
+
+
+def home_strip(lang, cards):
+    """The 3-4 figures under the homepage headline: two paddy prices, the Thai export benchmark and urea,
+    each with its unit, basis, source tag and date."""
+    th = lang == 'th'
+    by = {c['key']: c for c in cards}
+    out = []
+    for k in ('hm', 'white'):
+        c = by.get(k)
+        if c:
+            out.append(dict(label=c['full'], big=f"{c['kg']:.2f}", unit='บาท/กก.' if th else 'baht/kg',
+                            sub=f"{c['t']:,.0f} {'บาท/ตัน' if th else 'baht/t'}",
+                            basis='ข้าวเปลือกแห้ง ความชื้น 15%' if th else 'dry paddy, 15% moisture', src='DIT', date=c['date']))
+    e = pp.stats(PRICES, 'th_5')
+    if e and e['thb'] and not e['stale']:
+        last = e['s'].get('srclast') or {}
+        src = max(last, key=last.get) if last else (e['src'] or [''])[0]
+        out.append(dict(label='ข้าวขาว 5% ส่งออก' if th else 'Thai white rice 5%, export', big=f"{e['thb']:,.0f}",
+                        unit='บาท/ตัน' if th else 'baht/t', sub=f"${e['usd']:,.0f}/t",
+                        basis='FOB กรุงเทพฯ' if th else 'FOB Bangkok', src=SRC_TAG.get(src, src.upper()), date=e['date']))
+    u = FERT.get('urea')
+    if u:
+        oae = u.get('src') == 'oae'
+        out.append(dict(label='ปุ๋ยยูเรีย 46-0-0' if th else 'Urea 46-0-0', big=f"{u['median']:,}",
+                        unit='บาท/กระสอบ' if th else 'baht/bag', sub='50 กก.' if th else '50 kg bag',
+                        basis=('ขายส่ง กทม.' if th else 'Bangkok wholesale') if oae else ('ปลีก สหกรณ์ท่าบ่อ' if th else 'Tha Bo co-op retail'),
+                        src='OAE' if oae else ('สหกรณ์' if th else 'Co-op'),
+                        month=u.get('month') if oae else None,
+                        date=None if oae else (datetime.date.fromisoformat(FERT['basis']['date']) if (FERT.get('basis') or {}).get('date') else None)))
+    return out
+
 ORG = {"@type": "Organization", "@id": BASE_URL + "/#org", "name": "rice.ag", "url": BASE_URL + "/",
        "logo": BASE_URL + "/icon-512.png"}
 
@@ -545,7 +580,8 @@ def main():
         for lang in ('th', 'en'):
             T = I18N[lang]; prefix = PREFIX[lang]
             url = url_for(p['path'], lang); alt_lang = 'en' if lang == 'th' else 'th'
-            ctx = dict(lang=lang, T=T, prefix=prefix, url=url, base_url=BASE_URL, year=datetime.date.today().year, ver=ver)
+            ctx = dict(lang=lang, T=T, prefix=prefix, url=url, base_url=BASE_URL, year=datetime.date.today().year, ver=ver,
+                       line_add=LINE_ADD_URL)
             if p['key'] == 'brief':
                 ctx['brief'] = load_brief()
                 ctx['fert_brief'] = fert_brief()
@@ -568,6 +604,7 @@ def main():
                 ctx['paddy_faq'] = pp.paddy_faq(PRICES, lang)
             if p['key'] == 'prices':
                 ctx['pcards'] = pv.cards(PRICES, ['white', 'napi', 'glu', 'hm', 'pathum'], lang)
+                ctx['strip'] = home_strip(lang, ctx['pcards'])
             if p['key'] == 'moisture':
                 _r = [x for x in (pp.stats(PRICES, k) for k in ('dit_paddy', 'dit_paddy_hm', 'dit_paddy_glu')) if x and x['thb']]
                 ctx['paddy_now'] = dict(d=pp.fdate(_r[0]['date'], lang), rows=[dict(th=x['th'], en=x['en'], kg=pp.kg(x['thb'])) for x in _r]) if _r else None
