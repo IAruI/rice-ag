@@ -26590,6 +26590,12 @@ date,series_id,series,usd_per_tonne
 2026-08-01,pk_25,Pakistan white rice 25%,375.4
 2026-08-01,pk_basmati,Pakistan Super Kernel basmati 2%,1118.0
 2026-08-01,th_15,Thai white rice 15%,443.0
+2026-08-01,th_25,Thai white 25%,447.0
+2026-08-01,th_glu,Thai glutinous 10%,833.0
+2026-08-01,th_hm,Thai Hom Mali (premium),1183.0
+2026-08-01,th_hmbrk,Thai Hom Mali broken A1 Super,477.0
+2026-08-01,th_jas,Thai jasmine (Pathum fragrant),627.0
+2026-08-01,th_pb,Thai parboiled 100%,479.0
 2026-08-01,us_lg,"US long grain No.2, 4%",573.0
 2026-08-01,uy_5,Uruguay white rice 5%,541.2
 2026-08-03,dit_glu,"Glutinous RD6 milled, Bangkok wholesale",732.0
@@ -26795,6 +26801,12 @@ date,series_id,series,usd_per_tonne
 2026-09-01,pk_25,Pakistan white rice 25%,387.4
 2026-09-01,pk_basmati,Pakistan Super Kernel basmati 2%,1094.4
 2026-09-01,th_15,Thai white rice 15%,461.0
+2026-09-01,th_25,Thai white 25%,461.0
+2026-09-01,th_glu,Thai glutinous 10%,836.0
+2026-09-01,th_hm,Thai Hom Mali (premium),1173.0
+2026-09-01,th_hmbrk,Thai Hom Mali broken A1 Super,473.0
+2026-09-01,th_jas,Thai jasmine (Pathum fragrant),666.0
+2026-09-01,th_pb,Thai parboiled 100%,491.0
 2026-09-01,us_lg,"US long grain No.2, 4%",606.9
 2026-09-01,uy_5,Uruguay white rice 5%,564.9
 2026-09-02,dit_glu,"Glutinous RD6 milled, Bangkok wholesale",764.5
@@ -27688,3 +27700,11 @@ date,series_id,series,usd_per_tonne
 2026-12-14,dit_paddy_pathum,Pathum Thani fragrant paddy,369.9
 2026-12-14,dit_paddy_supan,"White paddy 5%, wet season, Suphan Buri",309.7
 2026-12-14,dit_w5,"White rice 5%, Bangkok wholesale",515.3
+2026-12-15,dit_glu,"Glutinous RD6 milled, Bangkok wholesale",762.4
+2026-12-15,dit_hm,"Hom Mali 100% grade 1, Bangkok wholesale",1087.7
+2026-12-15,dit_paddy,White paddy,297.3
+2026-12-15,dit_paddy_glu,"Glutinous paddy, long grain",357.7
+2026-12-15,dit_paddy_hm,Hom Mali paddy,485.7
+2026-12-15,dit_paddy_pathum,Pathum Thani fragrant paddy,370.9
+2026-12-15,dit_paddy_supan,"White paddy 5%, wet season, Suphan Buri",316.5
+2026-12-15,dit_w5,"White rice 5%, Bangkok wholesale",516.6

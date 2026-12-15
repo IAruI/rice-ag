@@ -5843,8 +5843,8 @@
 }
 },
 "status": {
-"last_attempt": "2026-12-15T07:53:47Z",
-"last_error": "ValueError: no VFA price posts found on the listing page; layout may have changed",
-"last_ok": "2026-12-14T10:40:02Z"
+"last_attempt": "2026-12-15T16:43:14Z",
+"last_error": null,
+"last_ok": "2026-12-15T16:43:14Z"
 }
 }
