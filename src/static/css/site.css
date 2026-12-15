@@ -560,15 +560,3 @@ abbr.src-tag{font:600 .72rem/1 var(--font-num);letter-spacing:.04em;text-decorat
 .consent-b .btn:hover{background:var(--bg-band)}
 body.consent-open{padding-bottom:150px}
 @media (max-width:560px){.consent-b{width:100%}.consent-b .btn{flex:1}}
-/* rice.ag/line: prompt shown when the add-friend button is tapped before the cookie bar is answered */
-.ln-tp{position:fixed;inset:0;z-index:60;display:flex;align-items:flex-end;justify-content:center}
-.ln-tp[hidden]{display:none}
-.ln-tp-back{position:absolute;inset:0;background:rgba(0,0,0,.45)}
-.ln-tp-card{position:relative;width:100%;max-width:460px;background:var(--bg-sheet);color:var(--ink);border-radius:18px 18px 0 0;padding:24px 18px calc(18px + env(safe-area-inset-bottom));box-shadow:0 -6px 28px rgba(0,0,0,.25)}
-.ln-tp-q{margin:0 0 6px;font-size:1.3rem;font-weight:700;line-height:1.35}
-.ln-tp-s{margin:0 0 18px;font-size:1.02rem;line-height:1.55;color:var(--ink-muted)}
-.ln-tp-s a{white-space:nowrap}
-.ln-tp-b{display:flex;flex-direction:column;gap:12px}
-.ln-tp-b .btn{width:100%;min-height:58px;font-size:1.15rem;border-radius:14px}
-body.tp-open{overflow:hidden}
-@media (min-width:600px){.ln-tp{align-items:center}.ln-tp-card{border-radius:18px}}

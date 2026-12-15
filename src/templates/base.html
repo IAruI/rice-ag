@@ -40,8 +40,11 @@
       <svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30" fill="#F7F5EE" stroke="#C89B3C" stroke-width="2.5"/><path d="M19 47c-4-9-2-19 6-26" fill="none" stroke="#C89B3C" stroke-width="2.6" stroke-linecap="round"/><g fill="#C89B3C"><ellipse cx="19.5" cy="37" rx="2.6" ry="5" transform="rotate(-18 19.5 37)"/><ellipse cx="20.5" cy="29" rx="2.6" ry="5" transform="rotate(8 20.5 29)"/><ellipse cx="25" cy="22" rx="2.6" ry="5" transform="rotate(38 25 22)"/><ellipse cx="25.5" cy="38" rx="2.3" ry="4.4" transform="rotate(58 25.5 38)"/><ellipse cx="27" cy="30" rx="2.3" ry="4.4" transform="rotate(72 27 30)"/></g><path d="M27 46l9-10 6 5 9-13" fill="none" stroke="#1E4D2B" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M45 25.5l7-1.5-1 7.2z" fill="#1E4D2B"/></svg>
       <span>Rice.ag<small>{{ T.masthead }}</small></span>
     </a>
+    {%- if section != 'line' %}
     <a class="hdr-cta" href="{{ prefix }}/fertilizer/"{% if section == 'fertilizer' %} aria-current="page"{% endif %}>{% if lang == 'th' %}ราคาปุ๋ย{% else %}Fertilizer<span class="wide-only"> prices</span>{% endif %}</a>
+    {%- endif %}
     <a class="lang" href="{{ alt_url }}" hreflang="{{ alt_lang }}" lang="{{ alt_lang }}" aria-label="{{ 'Switch to English' if lang == 'th' else 'เปลี่ยนเป็นภาษาไทย' }}">{{ T.switch_to }}</a>
+    {%- if section != 'line' %}{# the LINE landing page keeps only the logo and language switch #}
     <button class="menu-btn" aria-expanded="false" aria-controls="nav" onclick="var n=document.getElementById('nav');var o=n.classList.toggle('open');this.setAttribute('aria-expanded',o)">{{ T.menu }}</button>
     <nav class="nav" id="nav">
       <a href="{{ prefix }}/" {% if section == 'prices' %}aria-current="page"{% endif %}>{{ T.nav_prices }}</a>
@@ -49,6 +52,7 @@
       <a href="{{ prefix }}/learn/" {% if section == 'learn' %}aria-current="page"{% endif %}>{{ T.nav_learn }}</a>
       <a href="{{ prefix }}/about/" {% if section == 'about' %}aria-current="page"{% endif %}>{{ T.nav_about }}</a>
     </nav>
+    {%- endif %}
   </div>
 </header>
 <main id="main">

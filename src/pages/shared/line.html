@@ -1,9 +1,11 @@
 {# Landing page for the LINE Official Account, the target of Facebook/Instagram ads.
-   The Meta Pixel runs here only, and only after the visitor taps "accept" (PDPA).
-   A visitor who taps the add-friend button before answering the cookie bar gets a
-   two-button prompt; both buttons open LINE, only "accept" counts the tap. #}
+   Built for the fewest taps: one tap on the green button opens LINE. On Android it opens the
+   LINE app directly (the same app link LINE's own "Open LINE" button uses), skipping LINE's
+   "Open LINE to continue" web page. The buttons carry LINE friend path 7499507, so new friends
+   from this page show separately in LINE OA Manager > Insights > Friends > Friend paths.
+   The Meta Pixel runs here only, and only after the visitor taps "accept" on the cookie bar (PDPA). #}
 {% set th = lang == 'th' %}
-{% set lid = line_add.rsplit('/', 1)[-1] %}
+{% set lid = line_add.split('?')[0].rsplit('/', 1)[-1] %}
 <section class="article ln">
   <div class="wrap">
     <div class="ln-hero">
@@ -42,7 +44,7 @@
       {% endfor %}
       <p>ที่มา: กรมการค้าภายใน</p>
     </div>
-    <p class="fine">{% if th %}ราคาอ้างอิงขายส่ง ข้าวแห้งความชื้น 15% โรงสีอาจรับซื้อต่ำกว่านี้ตามความชื้นและคุณภาพ · <a href="{{ prefix }}/">ดูราคาทั้งหมดบนเว็บ</a>{% else %}Wholesale reference prices for dry paddy at 15% moisture; mills may pay less for wetter or lower-quality paddy. <a href="{{ prefix }}/">See all prices on the website</a>.{% endif %}</p>
+    <p class="fine">{% if th %}ราคาอ้างอิงขายส่ง ข้าวแห้งความชื้น 15% โรงสีอาจรับซื้อต่ำกว่านี้ตามความชื้นและคุณภาพ{% else %}Wholesale reference prices for dry paddy at 15% moisture; mills may pay less for wetter or lower-quality paddy.{% endif %}</p>
     {% endif %}
 
     {% if line_add %}
@@ -75,21 +77,32 @@
     </div>
   </div>
 </div>
-<div class="ln-tp" id="ln-tp" role="dialog" aria-modal="true" aria-labelledby="ln-tp-q" hidden>
-  <div class="ln-tp-back" data-tp-close></div>
-  <div class="ln-tp-card">
-    <p class="ln-tp-q" id="ln-tp-q">{{ 'ให้ rice.ag นับการกดนี้ไหม?' if th else 'Can rice.ag count this tap?' }}</p>
-    <p class="ln-tp-s">{% if th %}ใช้คุกกี้ของ Facebook เพื่อดูว่าโฆษณาได้ผลไหม เลือกแบบไหนก็เพิ่มเพื่อน LINE ได้ตามปกติ <a href="#privacy" data-tp-close>รายละเอียด</a>{% else %}It uses Facebook cookies to see if our ads work. Either way, you go straight to LINE. <a href="#privacy" data-tp-close>Details</a>{% endif %}</p>
-    <div class="ln-tp-b">
-      <button type="button" class="btn btn-lineoa" data-tp="yes">{{ 'ยอมรับและไปที่ LINE' if th else 'Accept and go to LINE' }}</button>
-      <button type="button" class="btn btn-lineoa" data-tp="no">{{ 'ไปที่ LINE' if th else 'Go to LINE' }}</button>
-    </div>
-  </div>
-</div>
+{% endif %}
+{% if line_add %}
 <script>
 (function(){
-  var ID='{{ pixel_id }}',KEY='riceag-consent-meta',th={{ 'true' if th else 'false' }},loaded=false,failed=false,busy=false,pending='';
-  var bar=document.getElementById('consent'),state=document.querySelector('[data-consent-state]'),tp=document.getElementById('ln-tp');
+  var busy=false,android=/Android/i.test(navigator.userAgent),track=null;
+  // Android: open the LINE app straight away with the app link LINE's own "Open LINE" button uses
+  // (it keeps the friend path code), instead of first showing LINE's "Open LINE to continue" page.
+  function appLink(href){
+    var u=new URL(href);
+    return 'intent://'+u.pathname.replace(/^\/R\//,'')+u.search+'#Intent;scheme=line;action=android.intent.action.VIEW;'+
+      'category=android.intent.category.BROWSABLE;package=jp.naver.line.android;S.browser_fallback_url='+encodeURIComponent(href)+';end';
+  }
+  function open(href,wait){
+    busy=true;
+    if(android){
+      // If LINE hasn't opened after 1.5 s (page still showing), go to LINE's web page instead.
+      var t=setTimeout(function(){if(!document.hidden)location.href=href},1500);
+      document.addEventListener('visibilitychange',function(){if(document.hidden)clearTimeout(t)});
+      window.addEventListener('pagehide',function(){clearTimeout(t)});
+      location.href=appLink(href);
+    }else if(wait){setTimeout(function(){location.href=href},wait)}
+    else{location.href=href}
+  }
+{% if pixel_id %}
+  var ID='{{ pixel_id }}',KEY='riceag-consent-meta',th={{ 'true' if th else 'false' }},loaded=false,failed=false;
+  var bar=document.getElementById('consent'),state=document.querySelector('[data-consent-state]');
   function get(){try{return localStorage.getItem(KEY)}catch(e){return null}}
   function put(v){try{localStorage.setItem(KEY,v)}catch(e){}}
   function label(c){if(state)state.textContent=c==='yes'?(th?'ตอนนี้: ยอมรับ':'Now: accepted'):c==='no'?(th?'ตอนนี้: ไม่ยอมรับ':'Now: declined'):''}
@@ -110,9 +123,9 @@
   if(c==='yes'){load()}else if(c!=='no'){show(true)}
   bar.querySelector('[data-c="yes"]').addEventListener('click',function(){put('yes');label('yes');show(false);if(loaded)fbq('consent','grant');else load()});
   bar.querySelector('[data-c="no"]').addEventListener('click',function(){put('no');label('no');show(false);revoke()});
-  document.querySelectorAll('[data-consent-open]').forEach(function(b){b.addEventListener('click',function(){tpShow(false);show(true)})});
+  document.querySelectorAll('[data-consent-open]').forEach(function(b){b.addEventListener('click',function(){show(true)})});
 
-  // "Lead" counts taps on the add-friend button, not confirmed adds: LINE does not report back who added.
+  // "Lead" counts taps on the add-friend button by visitors who accepted, not confirmed adds.
   var LEAD={content_name:'LINE add friend'};
   function ready(){return !failed&&window.fbq&&typeof window.fbq.callMethod==='function'}
   function ck(n){var m=document.cookie.match(new RegExp('(?:^|; )'+n+'=([^;]*)'));return m?decodeURIComponent(m[1]):''}
@@ -135,25 +148,17 @@
     if(window.fbq&&window.fbq.queue)window.fbq.queue.length=0; // the queued PageView is sent directly below instead
     hit('PageView',{});hit('Lead',LEAD);
   }
-  // Opens LINE after a short pause, so the Lead request is on its way before the page changes.
-  function go(href,wait){busy=true;setTimeout(function(){location.href=href},wait)}
-  function tpShow(on){
-    tp.hidden=!on;document.body.classList.toggle('tp-open',on);
-    if(on){show(false);tp.querySelector('[data-tp="yes"]').focus()}else if(get()===null&&!busy){show(true)}
-  }
+  // Returns true when the tap was counted, so LINE opens 300 ms later and the Lead is sent first.
+  track=function(stay){if(get()!=='yes')return false;lead(stay);return true};
+{% endif %}
   document.querySelectorAll('[data-ln-add]').forEach(function(a){a.addEventListener('click',function(e){
     if(busy){e.preventDefault();return}
-    var c=get(),newTab=e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||e.button;
-    if(c==='yes'){lead(!!newTab);if(!newTab){e.preventDefault();go(a.href,300)}return}
-    if(c==='no'||newTab)return;
-    e.preventDefault();pending=a.href;tpShow(true);
+    if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||e.button){if(track)track(true);return}
+    e.preventDefault();
+    open(a.href,track&&track(false)?300:0);
   })});
-  tp.querySelector('[data-tp="yes"]').addEventListener('click',function(){put('yes');label('yes');busy=true;tpShow(false);lead();go(pending,300)});
-  tp.querySelector('[data-tp="no"]').addEventListener('click',function(){put('no');label('no');busy=true;tpShow(false);go(pending,0)});
-  tp.querySelectorAll('[data-tp-close]').forEach(function(x){x.addEventListener('click',function(){tpShow(false)})});
-  document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!tp.hidden)tpShow(false)});
   // Coming back from LINE with the back button can restore this page as it was left.
-  window.addEventListener('pageshow',function(e){if(e.persisted){busy=false;tp.hidden=true;document.body.classList.remove('tp-open')}});
+  window.addEventListener('pageshow',function(e){if(e.persisted)busy=false});
 })();
 </script>
 {% endif %}
