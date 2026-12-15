@@ -1,5 +1,7 @@
 {# Landing page for the LINE Official Account, the target of Facebook/Instagram ads.
-   The Meta Pixel runs here only, and only after the visitor taps "accept" (PDPA). #}
+   The Meta Pixel runs here only, and only after the visitor taps "accept" (PDPA).
+   A visitor who taps the add-friend button before answering the cookie bar gets a
+   two-button prompt; both buttons open LINE, only "accept" counts the tap. #}
 {% set th = lang == 'th' %}
 {% set lid = line_add.rsplit('/', 1)[-1] %}
 <section class="article ln">
@@ -73,10 +75,21 @@
     </div>
   </div>
 </div>
+<div class="ln-tp" id="ln-tp" role="dialog" aria-modal="true" aria-labelledby="ln-tp-q" hidden>
+  <div class="ln-tp-back" data-tp-close></div>
+  <div class="ln-tp-card">
+    <p class="ln-tp-q" id="ln-tp-q">{{ 'ให้ rice.ag นับการกดนี้ไหม?' if th else 'Can rice.ag count this tap?' }}</p>
+    <p class="ln-tp-s">{% if th %}ใช้คุกกี้ของ Facebook เพื่อดูว่าโฆษณาได้ผลไหม เลือกแบบไหนก็เพิ่มเพื่อน LINE ได้ตามปกติ <a href="#privacy" data-tp-close>รายละเอียด</a>{% else %}It uses Facebook cookies to see if our ads work. Either way, you go straight to LINE. <a href="#privacy" data-tp-close>Details</a>{% endif %}</p>
+    <div class="ln-tp-b">
+      <button type="button" class="btn btn-lineoa" data-tp="yes">{{ 'ยอมรับและไปที่ LINE' if th else 'Accept and go to LINE' }}</button>
+      <button type="button" class="btn btn-lineoa" data-tp="no">{{ 'ไปที่ LINE' if th else 'Go to LINE' }}</button>
+    </div>
+  </div>
+</div>
 <script>
 (function(){
-  var ID='{{ pixel_id }}',KEY='riceag-consent-meta',th={{ 'true' if th else 'false' }},loaded=false;
-  var bar=document.getElementById('consent'),state=document.querySelector('[data-consent-state]');
+  var ID='{{ pixel_id }}',KEY='riceag-consent-meta',th={{ 'true' if th else 'false' }},loaded=false,failed=false,busy=false,pending='';
+  var bar=document.getElementById('consent'),state=document.querySelector('[data-consent-state]'),tp=document.getElementById('ln-tp');
   function get(){try{return localStorage.getItem(KEY)}catch(e){return null}}
   function put(v){try{localStorage.setItem(KEY,v)}catch(e){}}
   function label(c){if(state)state.textContent=c==='yes'?(th?'ตอนนี้: ยอมรับ':'Now: accepted'):c==='no'?(th?'ตอนนี้: ไม่ยอมรับ':'Now: declined'):''}
@@ -84,6 +97,7 @@
     if(loaded)return;loaded=true;
     !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};
     if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;
+    t.onerror=function(){failed=true};
     s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
     fbq('consent','grant');fbq('init',ID);fbq('track','PageView');
   }
@@ -96,10 +110,50 @@
   if(c==='yes'){load()}else if(c!=='no'){show(true)}
   bar.querySelector('[data-c="yes"]').addEventListener('click',function(){put('yes');label('yes');show(false);if(loaded)fbq('consent','grant');else load()});
   bar.querySelector('[data-c="no"]').addEventListener('click',function(){put('no');label('no');show(false);revoke()});
-  document.querySelectorAll('[data-consent-open]').forEach(function(b){b.addEventListener('click',function(){show(true)})});
-  // Counts taps on the add-friend button (Meta "Lead"), not confirmed adds: LINE does not report back who added.
-  document.querySelectorAll('[data-ln-add]').forEach(function(a){a.addEventListener('click',function(){
-    if(loaded&&get()==='yes'&&window.fbq)fbq('track','Lead',{content_name:'LINE add friend'})})});
+  document.querySelectorAll('[data-consent-open]').forEach(function(b){b.addEventListener('click',function(){tpShow(false);show(true)})});
+
+  // "Lead" counts taps on the add-friend button, not confirmed adds: LINE does not report back who added.
+  var LEAD={content_name:'LINE add friend'};
+  function ready(){return !failed&&window.fbq&&typeof window.fbq.callMethod==='function'}
+  function ck(n){var m=document.cookie.match(new RegExp('(?:^|; )'+n+'=([^;]*)'));return m?decodeURIComponent(m[1]):''}
+  // A direct pixel request, used when Meta's script is not running yet (the visitor accepted a moment ago).
+  // keepalive lets it finish even after the page has moved on to LINE.
+  function hit(ev,cd){
+    var q={id:ID,ev:ev,dl:location.href,rl:document.referrer,'if':'false',ts:String(Date.now())};
+    var fbp=ck('_fbp'),fbc=ck('_fbc'),cl=null;
+    try{cl=new URLSearchParams(location.search).get('fbclid')}catch(e){}
+    if(!fbc&&cl)fbc='fb.1.'+Date.now()+'.'+cl;
+    if(fbp)q.fbp=fbp;if(fbc)q.fbc=fbc;
+    for(var k in cd)q['cd['+k+']']=cd[k];
+    var u='https://www.facebook.com/tr/?'+new URLSearchParams(q).toString();
+    if(window.fetch){fetch(u,{mode:'no-cors',keepalive:true,credentials:'include'}).catch(function(){})}else{(new Image()).src=u}
+  }
+  // Sends each event once: through Meta's script when it is running (or still loading on a page
+  // that stays open), otherwise as direct requests.
+  function lead(stay){
+    if(ready()||(stay&&loaded&&!failed)){fbq('track','Lead',LEAD);return}
+    if(window.fbq&&window.fbq.queue)window.fbq.queue.length=0; // the queued PageView is sent directly below instead
+    hit('PageView',{});hit('Lead',LEAD);
+  }
+  // Opens LINE after a short pause, so the Lead request is on its way before the page changes.
+  function go(href,wait){busy=true;setTimeout(function(){location.href=href},wait)}
+  function tpShow(on){
+    tp.hidden=!on;document.body.classList.toggle('tp-open',on);
+    if(on){show(false);tp.querySelector('[data-tp="yes"]').focus()}else if(get()===null&&!busy){show(true)}
+  }
+  document.querySelectorAll('[data-ln-add]').forEach(function(a){a.addEventListener('click',function(e){
+    if(busy){e.preventDefault();return}
+    var c=get(),newTab=e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||e.button;
+    if(c==='yes'){lead(!!newTab);if(!newTab){e.preventDefault();go(a.href,300)}return}
+    if(c==='no'||newTab)return;
+    e.preventDefault();pending=a.href;tpShow(true);
+  })});
+  tp.querySelector('[data-tp="yes"]').addEventListener('click',function(){put('yes');label('yes');busy=true;tpShow(false);lead();go(pending,300)});
+  tp.querySelector('[data-tp="no"]').addEventListener('click',function(){put('no');label('no');busy=true;tpShow(false);go(pending,0)});
+  tp.querySelectorAll('[data-tp-close]').forEach(function(x){x.addEventListener('click',function(){tpShow(false)})});
+  document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!tp.hidden)tpShow(false)});
+  // Coming back from LINE with the back button can restore this page as it was left.
+  window.addEventListener('pageshow',function(e){if(e.persisted){busy=false;tp.hidden=true;document.body.classList.remove('tp-open')}});
 })();
 </script>
 {% endif %}
