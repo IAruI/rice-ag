@@ -168,7 +168,7 @@ FERT = load_fert()
 
 # The LINE Official Account's add-friend link (https://line.me/R/ti/p/@yourid). Empty: the LINE strip is not shown.
 LINE_ADD_URL = 'https://line.me/R/ti/p/@773nogdb'  # rice.ag LINE OA add-friend link
-META_PIXEL_ID = '1845946646526078'  # Meta Pixel 'rice.ag', ad account 882943354741092; loaded on /line/ only, after consent
+META_PIXEL_ID = '1180342654407693'  # Meta Pixel 'Rice.ag', ad account 1765910264478297 (live campaigns); loaded on /line/ only, after consent
 SRC_TAG = {'trea': 'TREA', 'dit': 'DIT', 'vfa': 'VFA', 'fao': 'FAO', 'ers': 'USDA', 'usda': 'USDA', 'wb': 'World Bank'}
 
 
