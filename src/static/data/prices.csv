@@ -27354,7 +27354,7 @@ date,series_id,series,usd_per_tonne
 2026-11-01,in_25,India white rice 25%,387.1
 2026-11-01,pk_25,Pakistan white rice 25%,396.2
 2026-11-01,pk_basmati,Pakistan Super Kernel basmati 2%,1033.6
-2026-11-01,th_15,Thai white rice 15%,485.0
+2026-11-01,th_15,Thai white rice 15%,497.0
 2026-11-01,us_lg,"US long grain No.2, 4%",757.0
 2026-11-01,uy_5,Uruguay white rice 5%,612.2
 2026-11-02,dit_glu,"Glutinous RD6 milled, Bangkok wholesale",737.6
@@ -27622,6 +27622,7 @@ date,series_id,series,usd_per_tonne
 2026-12-01,dit_paddy_pathum,Pathum Thani fragrant paddy,366.5
 2026-12-01,dit_paddy_supan,"White paddy 5%, wet season, Suphan Buri",308.9
 2026-12-01,dit_w5,"White rice 5%, Bangkok wholesale",489.1
+2026-12-01,th_15,Thai white rice 15%,522.0
 2026-12-02,dit_glu,"Glutinous RD6 milled, Bangkok wholesale",775.2
 2026-12-02,dit_hm,"Hom Mali 100% grade 1, Bangkok wholesale",1085.0
 2026-12-02,dit_paddy,White paddy,289.2
@@ -27679,11 +27680,11 @@ date,series_id,series,usd_per_tonne
 2026-12-11,dit_paddy_pathum,Pathum Thani fragrant paddy,365.1
 2026-12-11,dit_paddy_supan,"White paddy 5%, wet season, Suphan Buri",310.7
 2026-12-11,dit_w5,"White rice 5%, Bangkok wholesale",502.1
-2026-12-14,dit_glu,"Glutinous RD6 milled, Bangkok wholesale",762.7
-2026-12-14,dit_hm,"Hom Mali 100% grade 1, Bangkok wholesale",1088.0
-2026-12-14,dit_paddy,White paddy,297.4
-2026-12-14,dit_paddy_glu,"Glutinous paddy, long grain",357.8
-2026-12-14,dit_paddy_hm,Hom Mali paddy,485.9
-2026-12-14,dit_paddy_pathum,Pathum Thani fragrant paddy,371.0
-2026-12-14,dit_paddy_supan,"White paddy 5%, wet season, Suphan Buri",310.7
-2026-12-14,dit_w5,"White rice 5%, Bangkok wholesale",516.8
+2026-12-14,dit_glu,"Glutinous RD6 milled, Bangkok wholesale",760.4
+2026-12-14,dit_hm,"Hom Mali 100% grade 1, Bangkok wholesale",1084.9
+2026-12-14,dit_paddy,White paddy,296.5
+2026-12-14,dit_paddy_glu,"Glutinous paddy, long grain",356.7
+2026-12-14,dit_paddy_hm,Hom Mali paddy,484.4
+2026-12-14,dit_paddy_pathum,Pathum Thani fragrant paddy,369.9
+2026-12-14,dit_paddy_supan,"White paddy 5%, wet season, Suphan Buri",309.7
+2026-12-14,dit_w5,"White rice 5%, Bangkok wholesale",515.3
