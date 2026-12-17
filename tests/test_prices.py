@@ -287,6 +287,34 @@ def test_stale_series_hidden():
     assert all(s in out['series'] for g in out['groups'] for s in g['series'])
 
 
+def test_stopped_source_falls_back():
+    """When VFA has stopped (newest 19 Nov, past its 30 days), Viet Nam 5% and 25% take FAO monthly data instead of
+    leaving the site; grades only VFA covers are hidden. Before the limit, VFA stays the source."""
+    tmp = Path(tempfile.mkdtemp())
+    shutil.copytree(ROOT / 'data' / 'raw', tmp / 'raw')
+    old = fp.RAW, fp.OUT, fp.TODAY
+    try:
+        fp.RAW, fp.OUT = tmp / 'raw', tmp / 'out'
+        outs = {}
+        for day in (dt.date(2026, 12, 17), dt.date(2026, 12, 20)):
+            fp.TODAY = day
+            with mock.patch.object(sys, 'argv', ['x', '--no-fetch']):
+                fp.main()
+            outs[day] = json.loads((fp.OUT / 'prices.json').read_text())
+    finally:
+        fp.RAW, fp.OUT, fp.TODAY = old
+        shutil.rmtree(tmp, ignore_errors=True)
+    before, after = outs[dt.date(2026, 12, 17)], outs[dt.date(2026, 12, 20)]
+    assert before['series']['vn_5']['src'][0] == 'vfa' and before['series']['vn_25']['src'][0] == 'vfa'
+    for sid in ('vn_5', 'vn_25'):
+        s = after['series'][sid]
+        assert s['src'][0] == 'fao' and 'vfa' not in s['src'], s['src']   # FAO months, no VFA days mixed in
+        assert s['d'][-1] == (dt.date(2026, 11, 1) - dt.date(1970, 1, 1)).days
+    for sid in ('in_5', 'pk_5', 'in_pb5', 'vn_jas'):
+        assert sid not in after['series'] and sid in after['stale'], sid
+    assert all(s in after['series'] for g in after['groups'] for s in g['series'])
+
+
 def test_bad_points_dropped():
     """Known source errors (BAD_POINTS) never reach prices.json, built here from the real raw stores."""
     tmp = Path(tempfile.mkdtemp())
@@ -308,4 +336,5 @@ if __name__ == '__main__':
     test_vfa_post(); print('vfa post ok')
     test_ers_quotes(); print('ers quotes ok')
     test_stale_series_hidden(); print('stale series ok')
+    test_stopped_source_falls_back(); print('fallback ok')
     test_bad_points_dropped(); print('bad points ok')

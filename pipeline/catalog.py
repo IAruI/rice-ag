@@ -28,9 +28,9 @@ SOURCES = {
                 'd01dd4c4-6815-4af9-aabf-3bf1c6b02bb3',  # US No.2 4% long grain
                 '49761070-9158-4170-bc94-6d990e1451df',  # Uruguay 5% broken
                 '1351def4-604a-4b21-815f-1e24792a5942',  # Pakistan Super Kernel Basmati 2%
-                'ec0bfeb2-6cf3-48a9-8725-3a8860aeae1f',  # India 25% broken (1995 to Jul 2023)
-                '9524c0df-0c69-45ba-a321-0bd2275b1ca5',  # Pakistan 25% broken (to Jul 2023)
-                '7a599acb-be8e-4ae2-8bd3-c1e7370c6ced',  # Viet Nam 25% broken (to Jul 2023)
+                'ec0bfeb2-6cf3-48a9-8725-3a8860aeae1f',  # India 25% broken (from 1995)
+                '9524c0df-0c69-45ba-a321-0bd2275b1ca5',  # Pakistan 25% broken
+                '7a599acb-be8e-4ae2-8bd3-c1e7370c6ced',  # Viet Nam 25% broken
             ]},
     'wb': {'name': 'World Bank Commodity Price Data (Pink Sheet)', 'url': 'https://www.worldbank.org/en/research/commodity-markets',
            'freq': 'monthly', 'terms': 'CC BY 4.0.',
@@ -153,8 +153,8 @@ GROUPS = [
      'desc_th': 'ราคาส่งออก FOB ข้าวสาร ดอลลาร์สหรัฐต่อตัน',
      'series': ['th_5', 'vn_5', 'in_5', 'us_lg', 'pk_5', 'uy_5', 'pk_basmati', 'th_hm']},
     {'id': 'more', 'en': 'More grades by origin', 'th': 'ข้าวชนิดอื่นตามประเทศ',
-     'desc_en': 'FOB export quotes, USD per tonne. India and Pakistan 25% are FAO monthly data; Viet Nam grades and India parboiled are from the Vietnam Food Association, most working days; Thai 15% is USDA monthly data.',
-     'desc_th': 'ราคาส่งออก FOB ดอลลาร์สหรัฐต่อตัน ข้าว 25% อินเดียและปากีสถานเป็นข้อมูลรายเดือนจาก FAO ข้าวเวียดนามและข้าวนึ่งอินเดียจากสมาคมอาหารเวียดนาม เกือบทุกวันทำการ ข้าวไทย 15% เป็นข้อมูลรายเดือนจาก USDA',
+     'desc_en': 'FOB export quotes, USD per tonne. India and Pakistan 25% are FAO monthly data; Viet Nam grades and India parboiled are from the Vietnam Food Association, most working days (when it stops publishing, Viet Nam 5% and 25% switch to FAO monthly data); Thai 15% is USDA monthly data.',
+     'desc_th': 'ราคาส่งออก FOB ดอลลาร์สหรัฐต่อตัน ข้าว 25% อินเดียและปากีสถานเป็นข้อมูลรายเดือนจาก FAO ข้าวเวียดนามและข้าวนึ่งอินเดียจากสมาคมอาหารเวียดนาม เกือบทุกวันทำการ (ถ้าสมาคมหยุดประกาศ ข้าวเวียดนาม 5% และ 25% จะใช้ข้อมูลรายเดือนจาก FAO แทน) ข้าวไทย 15% เป็นข้อมูลรายเดือนจาก USDA',
      'series': ['in_25', 'vn_25', 'pk_25', 'th_15', 'in_pb5', 'vn_jas']},
     {'id': 'thai', 'en': 'Thai export grades', 'th': 'ราคาส่งออกข้าวไทยตามชนิด',
      'desc_en': 'TREA FOB Bangkok quotes for milled rice, USD per tonne.',
