@@ -168,6 +168,9 @@ FERT = load_fert()
 
 # The LINE Official Account's add-friend link (https://line.me/R/ti/p/@yourid). Empty: the LINE strip is not shown.
 LINE_ADD_URL = 'https://line.me/R/ti/p/@773nogdb'  # rice.ag LINE OA add-friend link
+# rice.ag/line buttons: same link with LINE friend path 7499507 ('rice.ag website' / 'rice.ag/line Add LINE button'),
+# so LINE OA Manager > Insights > Friends > Friend paths counts friends from this page separately.
+LINE_PAGE_ADD_URL = LINE_ADD_URL + '?oat__id=7499507'
 META_PIXEL_ID = '1180342654407693'  # Meta Pixel 'Rice.ag', ad account 1765910264478297 (live campaigns); loaded on /line/ only, after consent
 SRC_TAG = {'trea': 'TREA', 'dit': 'DIT', 'vfa': 'VFA', 'fao': 'FAO', 'ers': 'USDA', 'usda': 'USDA', 'wb': 'World Bank'}
 
@@ -587,7 +590,7 @@ def main():
             T = I18N[lang]; prefix = PREFIX[lang]
             url = url_for(p['path'], lang); alt_lang = 'en' if lang == 'th' else 'th'
             ctx = dict(lang=lang, T=T, prefix=prefix, url=url, base_url=BASE_URL, year=datetime.date.today().year, ver=ver,
-                       line_add=LINE_ADD_URL)
+                       line_add=LINE_PAGE_ADD_URL if p['key'] == 'line' else LINE_ADD_URL)
             if p['key'] == 'brief':
                 ctx['brief'] = load_brief()
                 ctx['fert_brief'] = fert_brief()
