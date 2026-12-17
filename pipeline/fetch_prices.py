@@ -538,7 +538,9 @@ def fx_lookup(fx_store):
 # A series whose newest price is older than this is left off the site (Dec 2026 rule: show only data that is updated at
 # least monthly). Daily and weekly sources get a month plus two weeks; monthly sources date each figure on the 1st and
 # publish it weeks later, so their newest figure is routinely ~70 days old just before the next release.
-STALE_DAYS = {'trea': 45, 'dit': 45, 'vfa': 45}
+# VFA posts on most working days, so a month without a post means it has stopped (Dec 2026: VFA went quiet
+# after 19 Nov); its series then fall back to FAO monthly data where FAO has the same grade, or leave the site.
+STALE_DAYS = {'trea': 45, 'dit': 45, 'vfa': 30}
 STALE_MONTHLY = 90
 
 
@@ -551,14 +553,23 @@ def assemble(stores, today=None):
     series_out, csv_rows = {}, []
     for sid, meta in SERIES.items():
         merged, used, srclast = {}, [], {}
+        cand = []
         for src, raw_id in meta['from']:  # priority order; lower priority only fills earlier history
             if raw_id.endswith('*'):  # prefix match, for names a source spells inconsistently
                 raw_id = next((k for k in sorted(stores[src]['series']) if k.startswith(raw_id[:-1])), raw_id)
             pts = dict(stores[src]['series'].get(raw_id, {}))
             for lo, hi in BAD_POINTS.get((src, raw_id), []):   # known source errors, never shown
                 pts = {d: v for d, v in pts.items() if not lo <= d <= hi}
-            if not pts:
-                continue
+            if pts:
+                cand.append((src, pts))
+        # A source that has stopped publishing moves behind the ones still publishing, so a fresh lower-priority
+        # source takes over the newest prices (e.g. Viet Nam 5% from FAO monthly while VFA is quiet). It moves
+        # back to the front by itself once it publishes again.
+        ok = [i for i, (src, pts) in enumerate(cand)
+              if (today - dt.date.fromisoformat(max(pts))).days <= STALE_DAYS.get(src, STALE_MONTHLY)]
+        if ok and ok[0] != 0:
+            cand = [cand[i] for i in ok] + [c for i, c in enumerate(cand) if i not in ok]
+        for src, pts in cand:
             if meta.get('currency') == 'THB':
                 pts = to_usd(pts, fx)
             cut = min(merged) if merged else None

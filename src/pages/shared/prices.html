@@ -14,8 +14,14 @@
     <p class="fine paddy-links"><a href="{{ prefix }}/prices/thailand-paddy/">{{ 'ราคาข้าวเปลือกย้อนหลัง →' if th else 'Paddy price history →' }}</a> · <a href="{{ prefix }}/prices/glutinous-paddy/">{{ 'ราคาข้าวเหนียวเปลือก →' if th else 'Glutinous paddy →' }}</a> · <a href="{{ prefix }}/tools/moisture-calculator/">{{ 'ข้าวเปลือกสด ความชื้นสูง ขายได้เท่าไร →' if th else 'Wet paddy: moisture calculator →' }}</a></p>
     {% endif %}
     {{ line_strip(line_add, th) }}
-    {% if th %}
-    <p class="paddy-share"><a class="btn btn-line" href="https://social-plugins.line.me/lineit/share?url={{ (base_url ~ '/') | urlencode }}" target="_blank" rel="noopener">แชร์ราคาข้าวเปลือกวันนี้ทาง LINE</a></p>
+    {% if th and pcards %}
+    {# Shares today's paddy prices as a LINE message (LINE URL scheme "Sending text messages"), so the
+       prices themselves reach the chat, not just a link. Rebuilt daily with the prices. #}
+    {% set share_lines = ['🌾 ราคาข้าวเปลือกล่าสุด (ข้าวแห้ง ความชื้น 15%)', 'ราคา ณ วันที่ ' ~ (pcards[0].date | pxdate('th'))] %}
+    {% for c in pcards %}{% set _ = share_lines.append(c.full ~ ' ' ~ ('%.2f' | format(c.kg)) ~ ' บาท/กก.') %}{% endfor %}
+    {% set _ = share_lines.append('ที่มา: กรมการค้าภายใน') %}
+    {% set _ = share_lines.append('ดูราคาทุกวัน ' ~ base_url ~ '/') %}
+    <p class="paddy-share"><a class="btn btn-line" href="https://line.me/R/share?text={{ share_lines | join('\n') | urlencode }}" rel="noopener" data-line-share>แชร์ราคาข้าวเปลือกวันนี้ทาง LINE</a></p>
     {% endif %}
     <p class="fine" id="px-updated">{% if px.generated %}{{ 'อัปเดตข้อมูล' if th else 'Data updated' }}: {{ px.generated | pxdate(lang) }}{% endif %}</p>
     <p class="px-status fine"{% if px.groups %} hidden{% endif %}>{{ 'กำลังโหลดข้อมูลราคา…' if th else 'Loading prices…' }}</p>
