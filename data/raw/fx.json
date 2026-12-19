@@ -7532,7 +7532,7 @@
 }
 },
 "status": {
-"last_attempt": "2026-12-19T02:00:45Z",
+"last_attempt": "2026-12-19T15:36:04Z",
 "last_error": "HTTPError: 403 Client Error: Forbidden for url: https://fred.stlouisfed.org/graph/fredgraph.csv?id=EXTHUS",
 "last_ok": "2026-12-18T16:28:33Z"
 }
