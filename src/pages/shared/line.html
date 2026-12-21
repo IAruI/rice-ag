@@ -10,8 +10,8 @@
   <div class="wrap">
     <div class="ln-hero">
       <div class="ln-copy">
-        <h1>{{ 'ราคาข้าวเปลือกทาง LINE ทุกเช้า 7 โมง' if th else 'Thai paddy prices on LINE, every morning at 7:00' }}</h1>
-        <p class="lead">{% if th %}ฟรี ราคาข้าวเปลือกล่าสุดจากกรมการค้าภายใน ส่งถึง LINE ของคุณทุกเช้า เลือกเฉพาะพันธุ์ที่ปลูกได้ และกดดูราคาปุ๋ยได้ทุกเมื่อ{% else %}Free. The latest paddy prices from Thailand's Department of Internal Trade, sent to your LINE every morning. Pick only the varieties you grow, and check fertilizer prices whenever you like. Messages are in Thai.{% endif %}</p>
+        <h1>{{ 'ราคาข้าวเปลือกทาง LINE จันทร์–ศุกร์ 7 โมงเช้า' if th else 'Thai paddy prices on LINE, weekdays at 7:00' }}</h1>
+        <p class="lead">{% if th %}ฟรี ราคาข้าวเปลือกล่าสุดจากกรมการค้าภายใน ส่งถึง LINE ของคุณทุกเช้าวันจันทร์–ศุกร์ เลือกเฉพาะพันธุ์ที่ปลูกได้ และกดดูราคาปุ๋ยได้ทุกเมื่อ{% else %}Free. The latest paddy prices from Thailand's Department of Internal Trade, sent to your LINE every weekday morning. Pick only the varieties you grow, and check fertilizer prices whenever you like. Messages are in Thai.{% endif %}</p>
         {% if line_add %}
         <a class="btn btn-lineoa ln-cta" href="{{ line_add }}" rel="noopener" data-ln-add>{{ 'เพิ่มเพื่อนใน LINE' if th else 'Add on LINE' }}</a>
         <p class="fine ln-id">LINE ID <b class="n">{{ lid }}</b> · {{ 'ฟรี ไม่มีค่าใช้จ่าย' if th else 'free' }}</p>
@@ -27,7 +27,7 @@
 
     <h2>{{ 'สิ่งที่ได้รับ' if th else 'What you get' }}</h2>
     <dl class="ln-points">
-      <div><dt>{{ 'ทุกเช้า 7:00 น.' if th else 'Every morning, 7:00' }}</dt>
+      <div><dt>{{ 'จันทร์–ศุกร์ 7:00 น.' if th else 'Weekdays, 7:00' }}</dt>
         <dd>{{ 'ราคาข้าวเปลือก 5 ชนิด เป็นบาทต่อกิโลกรัมและต่อตัน พร้อมขึ้นหรือลงจากราคาครั้งก่อน เลือกรับเฉพาะพันธุ์ที่ต้องการได้' if th else 'Five paddy prices in baht per kilo and per tonne, with the change since the last price. Choose only the varieties you want.' }}</dd></div>
       <div><dt>{{ 'ราคาปุ๋ย กดดูได้ทุกเมื่อ' if th else 'Fertilizer prices on demand' }}</dt>
         <dd>{{ 'ราคาปุ๋ย 8 สูตรหลัก บาทต่อกระสอบ 50 กก. จากสำนักงานเศรษฐกิจการเกษตร อัปเดตเดือนละครั้ง' if th else 'Eight main formulas in baht per 50 kg bag, from the Office of Agricultural Economics, updated monthly.' }}</dd></div>

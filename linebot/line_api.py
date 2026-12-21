@@ -1,9 +1,11 @@
-"""Thin LINE Messaging API client (reply, multicast, monthly allowance)."""
+"""Thin LINE Messaging API client (reply, multicast, monthly allowance, per-unit statistics)."""
 import base64
 import hashlib
 import hmac
 
 import requests
+
+from bot import UnitRejected
 
 API = 'https://api.line.me/v2/bot'
 
@@ -31,13 +33,18 @@ class LineClient:
         if r.status_code >= 400:
             raise RuntimeError(f'reply failed {r.status_code}: {r.text[:300]}')
 
-    def multicast(self, user_ids, messages, retry_key):
-        r = self.s.post(f'{API}/message/multicast', json={'to': user_ids, 'messages': messages},
+    def multicast(self, user_ids, messages, retry_key, unit=None):
+        body = {'to': user_ids, 'messages': messages}
+        if unit:
+            body['customAggregationUnits'] = [unit]   # LINE allows one unit name per send
+        r = self.s.post(f'{API}/message/multicast', json=body,
                         headers={'X-Line-Retry-Key': retry_key}, timeout=self.timeout)
         if r.status_code == 409:   # this retry key was already accepted today: not sent twice
             return 'duplicate'
         if r.status_code == 429:
             raise QuotaExceeded(f'LINE refused the send (429): {r.text[:300]}')
+        if unit and r.status_code in (400, 403) and 'customAggregationUnit' in r.text:
+            raise UnitRejected(f'{r.status_code}: {r.text[:300]}')
         if r.status_code >= 400:
             raise RuntimeError(f'multicast failed {r.status_code}: {r.text[:300]}')
         return 'ok'

@@ -7,9 +7,9 @@ set -euo pipefail
 
 PROJECT=linericeag
 REGION=asia-southeast1     # Singapore, the closest region to Thailand for these services
-SCHEDULE="0 7 * * *"       # when the daily message goes out (Bangkok time)
+SCHEDULE="0 7 * * 1-5"     # when the morning message goes out: 07:00 Monday-Friday, Bangkok time
 SEND_TIME_LABEL="07:00"    # the time the bot tells farmers; keep in step with SCHEDULE
-SEND_MODE=daily            # daily = every day; new_data = only days with a new DIT price
+SEND_MODE=weekdays         # weekdays = Mon-Fri (the bot also refuses weekend runs); daily = every day; new_data = only days with a new DIT price
 RUNTIME=python312
 SECRETS=(LINE_CHANNEL_SECRET LINE_CHANNEL_ACCESS_TOKEN)
 
