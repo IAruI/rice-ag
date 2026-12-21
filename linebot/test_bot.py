@@ -34,18 +34,36 @@ def prices():
 class FakeLine:
     def __init__(self, limit=None, used=0):
         self.replies, self.casts, self.limit, self.used = [], [], limit, used
+        self.units, self.quota_calls = [], 0
 
     def reply(self, token, messages):
         assert 1 <= len(messages) <= 5
         self.replies.append((token, messages))
 
-    def multicast(self, user_ids, messages, retry_key):
+    def multicast(self, user_ids, messages, retry_key, unit=None):
         assert len(user_ids) <= 500
         self.casts.append((list(user_ids), messages, retry_key))
+        self.units.append(unit)
         return 'ok'
 
     def quota(self):
+        self.quota_calls += 1
         return self.limit, self.used
+
+
+class UnitRefusingLine(FakeLine):
+    """A channel where LINE answers 400 to customAggregationUnits."""
+    def multicast(self, user_ids, messages, retry_key, unit=None):
+        if unit:
+            raise bot.UnitRejected('400: invalid customAggregationUnits')
+        return super().multicast(user_ids, messages, retry_key)
+
+
+def first_weekday_after(day):
+    day += datetime.timedelta(days=1)
+    while day.weekday() >= 5:
+        day += datetime.timedelta(days=1)
+    return day
 
 
 def ev(kind, uid='U1', **extra):
@@ -290,7 +308,8 @@ class Fertilizer(unittest.TestCase):
 
 
 class Daily(unittest.TestCase):
-    NOW = datetime.datetime.combine(NEWEST + datetime.timedelta(days=1), datetime.time(0, 0), datetime.timezone.utc)
+    # 00:00 UTC = 07:00 Bangkok on the first weekday after the newest price, so the weekday guard never interferes
+    NOW = datetime.datetime.combine(first_weekday_after(NEWEST), datetime.time(0, 0), datetime.timezone.utc)
 
     def subscribe(self, store, uid, varieties, active=True, created=None):
         store.update(uid, varieties=varieties, active=active,
@@ -352,6 +371,68 @@ class Daily(unittest.TestCase):
         r = bot.daily_send(store, line, prices, mode='daily', now=self.NOW, log=lambda *a: None)
         self.assertEqual(r['sent'], 1)
 
+    def test_weekend_in_bangkok_sends_nothing(self):
+        # Fri 23:30 UTC is Sat 06:30 in Bangkok; Sat and Sun 07:00 Bangkok; all skipped without touching LINE
+        for when in (datetime.datetime(2026, 12, 18, 23, 30, tzinfo=datetime.timezone.utc),
+                     datetime.datetime(2026, 12, 19, 0, 0, tzinfo=datetime.timezone.utc),
+                     datetime.datetime(2026, 12, 20, 0, 0, tzinfo=datetime.timezone.utc)):
+            store, line = MemoryStore(), FakeLine()
+            self.subscribe(store, 'A', ['dit_paddy'])
+            def no_prices():
+                raise AssertionError('prices fetched on a weekend')
+            r = bot.daily_send(store, line, no_prices, now=when, log=lambda *a: None)
+            self.assertEqual(r, {'status': 'skipped', 'reason': 'weekend'}, when)
+            self.assertEqual((line.casts, line.quota_calls), ([], 0))
+            self.assertFalse(store.get_meta())                          # nothing recorded as sent
+
+    def test_monday_morning_sends(self):
+        # Sun 23:30 UTC is Mon 06:30 in Bangkok: a weekday
+        when = datetime.datetime(2026, 12, 20, 23, 30, tzinfo=datetime.timezone.utc)
+        store, line = MemoryStore(), FakeLine()
+        self.subscribe(store, 'A', ['dit_paddy'])
+        p = bot.parse_prices(RAW, NEWEST)
+        p['newest'] = datetime.date(2026, 12, 18)
+        r = bot.daily_send(store, line, lambda: p, now=when, log=lambda *a: None)
+        self.assertEqual((r['status'], r['unit']), ('sent', 'morning_20261221'))
+
+    def test_daily_mode_still_sends_on_weekends(self):
+        store, line = MemoryStore(), FakeLine()
+        self.subscribe(store, 'A', ['dit_paddy'])
+        sat = datetime.datetime(2026, 12, 19, 0, 0, tzinfo=datetime.timezone.utc)
+        p = bot.parse_prices(RAW, NEWEST)
+        p['newest'] = datetime.date(2026, 12, 18)
+        r = bot.daily_send(store, line, lambda: p, mode='daily', now=sat, log=lambda *a: None)
+        self.assertEqual(r['sent'], 1)
+
+    def test_every_batch_carries_the_same_morning_unit(self):
+        store, line = MemoryStore(), FakeLine()
+        for n in range(650):
+            self.subscribe(store, f'U{n:04d}', ['dit_paddy'])            # one group, two chunks
+        self.subscribe(store, 'HM', ['dit_paddy_hm'])
+        self.subscribe(store, 'ALL', [])
+        r = bot.daily_send(store, line, prices, now=self.NOW, log=lambda *a: None)
+        unit = 'morning_' + self.NOW.astimezone(bot.BKK).strftime('%Y%m%d')
+        self.assertEqual(len(line.casts), 4)
+        self.assertEqual(line.units, [unit] * 4)
+        self.assertEqual(r['unit'], unit)
+        self.assertRegex(unit, r'^[A-Za-z0-9_]{1,30}$')
+
+    def test_unit_refused_still_sends_everyone_without_it(self):
+        store, line, logs = MemoryStore(), UnitRefusingLine(), []
+        for uid, v in (('A', ['dit_paddy']), ('B', ['dit_paddy_hm']), ('C', [])):
+            self.subscribe(store, uid, v)
+        r = bot.daily_send(store, line, prices, now=self.NOW, log=logs.append)
+        self.assertEqual((r['status'], r['sent'], r['unit']), ('sent', 3, None))
+        self.assertEqual(sorted(u for c in line.casts for u in c[0]), ['A', 'B', 'C'])
+        self.assertEqual(line.units, [None] * 3)
+        self.assertTrue(any('statistics unit' in m for m in logs))
+
+    def test_weekday_wording(self):
+        self.assertEqual(bot.schedule_text('weekdays', '07:00'), 'ทุกวันจันทร์–ศุกร์ เวลา 07:00 น.')
+        line = FakeLine()
+        bot.Bot(MemoryStore(), line, prices, mode='weekdays', log=lambda *a: None).handle({'events': [ev('follow')]})
+        self.assertIn('ทุกวันจันทร์–ศุกร์ เวลา 07:00 น.', line.replies[-1][1][0]['text'])
+
     def test_stale_data_sends_nothing(self):
         store, line = MemoryStore(), FakeLine()
         self.subscribe(store, 'A', ['dit_paddy'])
@@ -408,3 +489,50 @@ class RichMenu(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main(verbosity=1)
+
+
+class Report(unittest.TestCase):
+    """report.py: open rate from LINE's per-unit statistics."""
+    def fake(self, delivered, overview, clicks=None, agg_status=200):
+        def get(path):
+            if path.startswith('/message/delivery/multicast'):
+                return 200, {'status': 'ready', 'success': delivered}
+            self.assertIn('customAggregationUnit=morning_20261221', path)
+            self.assertIn('from=20261221', path)
+            self.assertIn('to=20261222', path)
+            if agg_status != 200:
+                return agg_status, {'message': 'not allowed'}
+            return 200, {'overview': overview, 'messages': [], 'clicks': clicks or []}
+        return get
+
+    def test_populated(self):
+        import report
+        r = report.day_row(datetime.date(2026, 12, 21), self.fake(
+            55, {'uniqueImpression': 41, 'uniqueClick': 22, 'uniqueMediaPlayed': None, 'uniqueMediaPlayed100Percent': None},
+            [{'seq': 1, 'url': 'https://rice.ag/', 'click': 30, 'uniqueClick': 22, 'uniqueClickOfRequest': None}]))
+        self.assertEqual((r['delivered'], r['opens'], r['clicks']), (55, 41, 22))
+        self.assertAlmostEqual(r['rate'], 41 / 55)
+        self.assertEqual(r['links'], [('https://rice.ag/', 22)])
+        self.assertEqual(r['note'], '')
+
+    def test_below_privacy_threshold(self):
+        import io, contextlib, report
+        r = report.day_row(datetime.date(2026, 12, 21), self.fake(
+            55, {'uniqueImpression': None, 'uniqueClick': None, 'uniqueMediaPlayed': None, 'uniqueMediaPlayed100Percent': None}))
+        self.assertEqual((r['opens'], r['rate']), (None, None))
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            report.print_row(r)
+        self.assertIn('<20 (hidden by LINE privacy threshold)', out.getvalue())
+
+    def test_statistics_error_is_reported_not_raised(self):
+        import report
+        r = report.day_row(datetime.date(2026, 12, 21), self.fake(55, {}, agg_status=403))
+        self.assertIsNone(r['opens'])
+        self.assertIn('HTTP 403', r['note'])
+
+    def test_weekdays_back_skips_weekends(self):
+        import report
+        days = report.weekdays_back(5, datetime.date(2026, 12, 21))     # a Monday
+        self.assertEqual([d.isoformat() for d in days], ['2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18'])
+        self.assertEqual(report.unit_name(datetime.date(2026, 12, 21)), bot.morning_unit(datetime.date(2026, 12, 21)))

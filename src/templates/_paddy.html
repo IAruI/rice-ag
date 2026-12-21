@@ -163,7 +163,7 @@ el.textContent=msg;el.hidden=false})();
 {% macro line_strip(url, th) %}
 {% if url %}
 <aside class="line-strip">
-  <p>{% if th %}<b>รับราคาข้าวเปลือกทาง LINE ทุกเช้า 7:00 น.</b> และกดดูราคาปุ๋ยได้ทุกเมื่อ · ฟรี ไม่ขอข้อมูลส่วนตัว{% else %}<b>Thai paddy prices on LINE at 7:00 every morning</b>, and fertilizer prices whenever you tap. Free; no personal details asked.{% endif %}</p>
+  <p>{% if th %}<b>รับราคาข้าวเปลือกทาง LINE จันทร์–ศุกร์ 7:00 น.</b> และกดดูราคาปุ๋ยได้ทุกเมื่อ · ฟรี ไม่ขอข้อมูลส่วนตัว{% else %}<b>Thai paddy prices on LINE at 7:00 every weekday morning</b>, and fertilizer prices whenever you tap. Free; no personal details asked.{% endif %}</p>
   <a class="btn btn-lineoa" href="{{ url }}" rel="noopener">{{ 'เพิ่มเพื่อนใน LINE' if th else 'Add on LINE' }}</a>
 </aside>
 {% endif %}

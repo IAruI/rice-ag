@@ -24,7 +24,7 @@ FERT_URLS = [u for u in os.environ.get('FERT_URLS', ','.join([
     'https://raw.githubusercontent.com/IAruI/rice-ag/main/src/static/data/fertilizer.json',
     'https://rice.ag/static/data/fertilizer.json',
 ])).split(',') if u]
-MODE = os.environ.get('SEND_MODE', 'daily')          # 'daily' or 'new_data'
+MODE = os.environ.get('SEND_MODE', 'weekdays')       # 'weekdays' (Mon-Fri), 'daily' or 'new_data'
 SEND_TIME = os.environ.get('SEND_TIME_LABEL', '07:00')
 CACHE_SECONDS = 600
 

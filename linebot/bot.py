@@ -12,6 +12,10 @@ import uuid
 from zoneinfo import ZoneInfo
 
 BKK = ZoneInfo('Asia/Bangkok')
+
+
+class UnitRejected(Exception):
+    """LINE refused the customAggregationUnits tag on a send (the message itself was not sent)."""
 EPOCH = datetime.date(1970, 1, 1)
 SITE = 'https://rice.ag'
 
@@ -65,6 +69,8 @@ def baht(n):
 
 
 def schedule_text(mode, send_time):
+    if mode == 'weekdays':
+        return f'ทุกวันจันทร์–ศุกร์ เวลา {send_time} น.'
     if mode == 'new_data':
         return f'ทุกวันที่มีราคาใหม่ เวลา {send_time} น.'
     return f'ทุกวัน เวลา {send_time} น.'
@@ -402,10 +408,19 @@ class Bot:
 
 # ---------- daily send ----------
 
-def daily_send(store, line, get_prices, mode='daily', now=None, log=print):
+def morning_unit(day):
+    """LINE statistics unit shared by every batch of one morning's send, e.g. morning_20261221 (Bangkok date).
+    One unit for all varieties so the day's opens pass LINE's 20-user privacy floor."""
+    return f'morning_{day:%Y%m%d}'
+
+
+def daily_send(store, line, get_prices, mode='weekdays', now=None, log=print):
     """Send each active subscriber one message with their varieties. Safe to retry the same day."""
     now = (now or datetime.datetime.now(datetime.timezone.utc)).astimezone(BKK)
     today = now.date()
+    if mode == 'weekdays' and today.weekday() >= 5:
+        # Saturday or Sunday in Bangkok: a manual or misfired run sends nothing and uses no allowance
+        return dict(status='skipped', reason='weekend')
     meta = store.get_meta() or {}
     if meta.get('last_send_date') == today.isoformat():
         return dict(status='skipped', reason='already sent today')
@@ -427,15 +442,22 @@ def daily_send(store, line, get_prices, mode='daily', now=None, log=print):
     groups = {}
     for uid, s in subs:
         groups.setdefault(tuple(chosen(s.get('varieties'))), []).append(uid)
-    sent = 0
+    sent, unit = 0, morning_unit(today)
     for key, uids in sorted(groups.items()):
         msg = price_message(p, list(key))
         for n in range(0, len(uids), MULTICAST_MAX):
             chunk = uids[n:n + MULTICAST_MAX]
             # same key on a retry today, so LINE drops the duplicate instead of sending twice
             retry_key = str(uuid.uuid5(uuid.NAMESPACE_URL, f'rice.ag/{today}/{",".join(key)}/{n}'))
-            line.multicast(chunk, [msg], retry_key)
+            try:
+                line.multicast(chunk, [msg], retry_key, unit=unit)
+            except UnitRejected as e:
+                # the statistics tag must never cost farmers their prices: send this and later batches without it
+                log(f'WARNING: LINE refused the statistics unit {unit}, sending without it: {e}')
+                unit = None
+                line.multicast(chunk, [msg], str(uuid.uuid5(uuid.NAMESPACE_URL, f'rice.ag/{today}/{",".join(key)}/{n}/nounit')))
             sent += len(chunk)
     store.set_meta(last_send_date=today.isoformat(), last_price_date=p['newest'].isoformat(),
                    last_sent=sent, last_skipped=len(skipped))
-    return dict(status='sent', sent=sent, skipped=len(skipped), groups=len(groups), price_date=p['newest'].isoformat())
+    return dict(status='sent', sent=sent, skipped=len(skipped), groups=len(groups), price_date=p['newest'].isoformat(),
+                unit=unit)
