@@ -71,14 +71,28 @@ jobs:
           elif [ -n "$num" ]; then
             gh issue close "$num" --comment "Every data source is working again."
           fi
+      # Every failed run adds a comment (so each one emails the owner, not just the first), and the issue closes
+      # itself on the next good run. The LINE bot keeps sending the last prices for up to 7 days, then stops.
       - name: Alert if this job itself failed
         if: failure()
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           title="rice.ag daily price update failed"
-          open=$(gh issue list --state open --search "\"$title\" in:title" --json number --jq 'length')
-          if [ "$open" = "0" ]; then
+          run="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          num=$(gh issue list --state open --search "\"$title\" in:title" --json number,createdAt --jq '.[0].number // empty')
+          if [ -z "$num" ]; then
             gh issue create --assignee IAruI --title "$title" \
-              --body "The daily price job failed: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }} @IAruI"
+              --body "The daily price job failed, so the website and the LINE bot keep yesterday's prices: $run @IAruI"
+          else
+            since=$(gh issue view "$num" --json createdAt --jq '.createdAt[0:10]')
+            gh issue comment "$num" --body "Still failing (since $since). No new prices until this is fixed; the LINE bot stops sending once prices are 7 days old. $run @IAruI"
           fi
+      - name: Close the failure alert after a good run
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          title="rice.ag daily price update failed"
+          num=$(gh issue list --state open --search "\"$title\" in:title" --json number --jq '.[0].number // empty')
+          if [ -n "$num" ]; then gh issue close "$num" --comment "Prices are updating again."; fi

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Offline test of pipeline/fetch_prices.py against copies of each source's real page layout
 (captured Oct 2026). Run: python3 tests/test_prices.py"""
-import datetime as dt, io, json, shutil, sys, tempfile
+import datetime as dt, gzip, io, json, shutil, sys, tempfile
 from pathlib import Path
 from unittest import mock
 
@@ -268,10 +268,22 @@ def test_ers_quotes():
             pass
 
 
+# Tests that build prices.json from whole raw stores use this frozen copy (data/raw as committed on 17 Dec 2026,
+# gzipped), never the live data/raw: these tests gate the daily price job, and a source posting again (VFA, 20 Dec)
+# once made one fail and stopped every price update for 5 days. Live data is checked by the pipeline itself.
+FIXTURE = ROOT / 'tests' / 'fixtures' / 'raw-2026-12-17'
+
+
+def frozen_raw(tmp):
+    (tmp / 'raw').mkdir(parents=True)
+    for f in FIXTURE.glob('*.json.gz'):
+        (tmp / 'raw' / f.name[:-3]).write_bytes(gzip.decompress(f.read_bytes()))
+
+
 def test_stale_series_hidden():
     """A series whose newest price is older than STALE_DAYS is left off the site, and off its group."""
     tmp = Path(tempfile.mkdtemp())
-    shutil.copytree(ROOT / 'data' / 'raw', tmp / 'raw')
+    frozen_raw(tmp)
     old = fp.RAW, fp.OUT, fp.TODAY
     try:
         fp.RAW, fp.OUT = tmp / 'raw', tmp / 'out'
@@ -291,14 +303,7 @@ def test_stopped_source_falls_back():
     """When VFA has stopped (newest 19 Nov, past its 30 days), Viet Nam 5% and 25% take FAO monthly data instead of
     leaving the site; grades only VFA covers are hidden. Before the limit, VFA stays the source."""
     tmp = Path(tempfile.mkdtemp())
-    shutil.copytree(ROOT / 'data' / 'raw', tmp / 'raw')
-    # Freeze the scenario so new posts in the live stores can't change it (VFA posted again on 8-10 Dec):
-    # VFA stops after 19 Nov, FAO's newest month is November.
-    for name, last in (('vfa', '2026-11-19'), ('fao', '2026-11-30')):
-        f = tmp / 'raw' / f'{name}.json'
-        store = json.loads(f.read_text())
-        store['series'] = {k: {d: v for d, v in pts.items() if d <= last} for k, pts in store['series'].items()}
-        f.write_text(json.dumps(store))
+    frozen_raw(tmp)
     old = fp.RAW, fp.OUT, fp.TODAY
     try:
         fp.RAW, fp.OUT = tmp / 'raw', tmp / 'out'
@@ -325,7 +330,7 @@ def test_stopped_source_falls_back():
 def test_bad_points_dropped():
     """Known source errors (BAD_POINTS) never reach prices.json, built here from the real raw stores."""
     tmp = Path(tempfile.mkdtemp())
-    shutil.copytree(ROOT / 'data' / 'raw', tmp / 'raw')
+    frozen_raw(tmp)
     old = fp.RAW, fp.OUT
     try:
         fp.RAW, fp.OUT = tmp / 'raw', tmp / 'out'
