@@ -292,6 +292,13 @@ def test_stopped_source_falls_back():
     leaving the site; grades only VFA covers are hidden. Before the limit, VFA stays the source."""
     tmp = Path(tempfile.mkdtemp())
     shutil.copytree(ROOT / 'data' / 'raw', tmp / 'raw')
+    # Freeze the scenario so new posts in the live stores can't change it (VFA posted again on 8-10 Dec):
+    # VFA stops after 19 Nov, FAO's newest month is November.
+    for name, last in (('vfa', '2026-11-19'), ('fao', '2026-11-30')):
+        f = tmp / 'raw' / f'{name}.json'
+        store = json.loads(f.read_text())
+        store['series'] = {k: {d: v for d, v in pts.items() if d <= last} for k, pts in store['series'].items()}
+        f.write_text(json.dumps(store))
     old = fp.RAW, fp.OUT, fp.TODAY
     try:
         fp.RAW, fp.OUT = tmp / 'raw', tmp / 'out'
