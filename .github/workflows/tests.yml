@@ -1,0 +1,25 @@
+name: Tests
+
+# Runs the same checks as the daily price job on every pull request, so a change that would stop the daily
+# update shows a red X before it is merged, not at 06:07 the next morning.
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -r pipeline/requirements.txt pytest
+      - name: Price job checks (the daily update stops if these fail)
+        run: python3 tests/test_prices.py && python3 tests/test_pricepages.py && python3 tests/test_source_alert.py
+      - name: LINE bot
+        run: cd linebot && python3 -m pytest -q
