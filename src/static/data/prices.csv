@@ -27569,6 +27569,12 @@ date,series_id,series,usd_per_tonne
 2026-11-20,dit_paddy_pathum,Pathum Thani fragrant paddy,365.7
 2026-11-20,dit_paddy_supan,"White paddy 5%, wet season, Suphan Buri",308.2
 2026-11-20,dit_w5,"White rice 5%, Bangkok wholesale",488.1
+2026-11-20,in_5,India white rice 5%,404.0
+2026-11-20,in_pb5,India parboiled 5%,398.0
+2026-11-20,pk_5,Pakistan white rice 5%,418.0
+2026-11-20,vn_25,Viet Nam white rice 25%,460.0
+2026-11-20,vn_5,Viet Nam white rice 5%,471.0
+2026-11-20,vn_jas,Viet Nam jasmine,588.0
 2026-11-23,dit_glu,"Glutinous RD6 milled, Bangkok wholesale",731.4
 2026-11-23,dit_hm,"Hom Mali 100% grade 1, Bangkok wholesale",1082.4
 2026-11-23,dit_paddy,White paddy,284.9
@@ -27577,6 +27583,12 @@ date,series_id,series,usd_per_tonne
 2026-11-23,dit_paddy_pathum,Pathum Thani fragrant paddy,364.2
 2026-11-23,dit_paddy_supan,"White paddy 5%, wet season, Suphan Buri",306.9
 2026-11-23,dit_w5,"White rice 5%, Bangkok wholesale",486.1
+2026-11-23,in_5,India white rice 5%,403.0
+2026-11-23,in_pb5,India parboiled 5%,398.0
+2026-11-23,pk_5,Pakistan white rice 5%,420.0
+2026-11-23,vn_25,Viet Nam white rice 25%,460.0
+2026-11-23,vn_5,Viet Nam white rice 5%,471.0
+2026-11-23,vn_jas,Viet Nam jasmine,588.0
 2026-11-24,dit_glu,"Glutinous RD6 milled, Bangkok wholesale",778.1
 2026-11-24,dit_hm,"Hom Mali 100% grade 1, Bangkok wholesale",1086.1
 2026-11-24,dit_paddy,White paddy,285.9
@@ -27585,6 +27597,12 @@ date,series_id,series,usd_per_tonne
 2026-11-24,dit_paddy_pathum,Pathum Thani fragrant paddy,365.5
 2026-11-24,dit_paddy_supan,"White paddy 5%, wet season, Suphan Buri",308.0
 2026-11-24,dit_w5,"White rice 5%, Bangkok wholesale",487.8
+2026-11-24,in_5,India white rice 5%,403.0
+2026-11-24,in_pb5,India parboiled 5%,398.0
+2026-11-24,pk_5,Pakistan white rice 5%,420.0
+2026-11-24,vn_25,Viet Nam white rice 25%,460.0
+2026-11-24,vn_5,Viet Nam white rice 5%,471.0
+2026-11-24,vn_jas,Viet Nam jasmine,588.0
 2026-11-25,dit_glu,"Glutinous RD6 milled, Bangkok wholesale",773.5
 2026-11-25,dit_hm,"Hom Mali 100% grade 1, Bangkok wholesale",1079.7
 2026-11-25,dit_paddy,White paddy,284.2
